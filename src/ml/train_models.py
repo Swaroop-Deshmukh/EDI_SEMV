@@ -1,4 +1,4 @@
-﻿import os
+import os
 import joblib
 import numpy as np
 import pandas as pd
@@ -7,7 +7,8 @@ from sklearn.preprocessing import RobustScaler
 
 MODEL_FEATURES = [
     "log_estimated_value",
-    "submission_window_days",
+    "submission_window_days_imputed",
+    "date_inversion_flag",
     "duration_days_clean",
     "buyer_value_zscore",
     "category_value_zscore",
@@ -25,6 +26,22 @@ MODEL_FEATURES = [
     "buyer_same_cat_recent_count"
 ]
 
+def _prepare_feature_matrix(features_df: pd.DataFrame, feature_names: list[str]) -> pd.DataFrame:
+    """Safely extracts and explicitly handles missing values across model features."""
+    X = pd.DataFrame(index=features_df.index)
+    for col in feature_names:
+        if col in features_df.columns:
+            X[col] = features_df[col]
+        elif col == "submission_window_days_imputed" and "submission_window_days" in features_df.columns:
+            median_val = features_df["submission_window_days"].dropna().median()
+            val = 14.0 if pd.isna(median_val) else float(median_val)
+            X[col] = features_df["submission_window_days"].fillna(val)
+        elif col == "date_inversion_flag":
+            X[col] = 0
+        else:
+            X[col] = 0.0
+    return X.fillna(0.0)
+
 def train_isolation_forest(
     features_df: pd.DataFrame,
     contamination: float = 0.05,
@@ -38,7 +55,7 @@ def train_isolation_forest(
       - trained model dict {model, scaler, feature_names}
       - anomaly_scores array (0 to 1, where 1 is highest anomaly)
     """
-    X = features_df[MODEL_FEATURES].copy().fillna(0.0)
+    X = _prepare_feature_matrix(features_df, MODEL_FEATURES)
     
     scaler = RobustScaler()
     X_scaled = scaler.fit_transform(X)
@@ -81,7 +98,7 @@ def predict_anomaly_scores(features_df: pd.DataFrame, model_bundle_path: str = "
     Loads saved model bundle and predicts normalized [0, 1] anomaly scores.
     """
     bundle = joblib.load(model_bundle_path)
-    X = features_df[bundle["features"]].copy().fillna(0.0)
+    X = _prepare_feature_matrix(features_df, bundle["features"])
     X_scaled = bundle["scaler"].transform(X)
     
     raw = bundle["model"].decision_function(X_scaled)

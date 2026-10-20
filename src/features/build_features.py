@@ -1,4 +1,4 @@
-﻿import numpy as np
+import numpy as np
 import pandas as pd
 from src.features.benford import compute_benford_features
 from src.features.contract_splitting import compute_contract_splitting_features
@@ -20,14 +20,28 @@ def extract_all_features(
     df["dt_published"] = pd.to_datetime(df["date_published"], errors="coerce")
     df["dt_bid_opening"] = pd.to_datetime(df["bid_opening_date"], errors="coerce")
     
-    # Submission window in days
-    df["submission_window_days"] = (df["dt_bid_opening"] - df["dt_published"]).dt.total_seconds() / 86400.0
-    # Clean abnormal/negative windows
-    df["submission_window_days"] = df["submission_window_days"].fillna(df["duration_days"]).fillna(14.0)
+    # Raw submission window in days
+    raw_window_days = (df["dt_bid_opening"] - df["dt_published"]).dt.total_seconds() / 86400.0
     
-    df["is_rushed_submission"] = (df["submission_window_days"] < 7.0).astype(int)
-    df["is_extremely_short_submission"] = (df["submission_window_days"] < 3.0).astype(int)
-    df["is_abnormally_long_window"] = (df["submission_window_days"] > 180.0).astype(int)
+    # Flag date inversions where bid opening chronologically precedes publication
+    df["date_inversion_flag"] = (raw_window_days < 0).astype(int)
+    
+    # Invalid (inverted) windows become NULL (NaN), NOT clipped to 0
+    # Valid positive windows (raw_window_days >= 0) are retained; inverted become NaN
+    df["submission_window_days"] = np.where(raw_window_days >= 0, raw_window_days, np.nan)
+    
+    # Timing rules must apply ONLY to valid windows (never to inverted or null dates)
+    valid_window = df["submission_window_days"].notna()
+    df["is_rushed_submission"] = np.where(valid_window & (df["submission_window_days"] < 7.0), 1, 0)
+    df["is_extremely_short_submission"] = np.where(valid_window & (df["submission_window_days"] < 3.0), 1, 0)
+    df["is_abnormally_long_window"] = np.where(valid_window & (df["submission_window_days"] > 180.0), 1, 0)
+    
+    # For model training / inference: explicit imputation strategy for NULL submission windows
+    # Documented strategy: Missing or inverted windows imputed with median of valid windows (~42.7 days),
+    # accompanied by date_inversion_flag and is_submission_window_missing flags.
+    valid_median = float(df.loc[valid_window, "submission_window_days"].median()) if valid_window.any() else 14.0
+    df["is_submission_window_missing"] = df["submission_window_days"].isna().astype(int)
+    df["submission_window_days_imputed"] = df["submission_window_days"].fillna(valid_median)
     
     df["published_dayofweek"] = df["dt_published"].dt.dayofweek.fillna(0).astype(int)
     df["is_published_weekend"] = (df["published_dayofweek"] >= 5).astype(int)
@@ -72,13 +86,31 @@ def extract_all_features(
     # -------------------------------------------------------------
     # 3. Competition & Bidding Risk Features
     # -------------------------------------------------------------
-    tenderers = pd.to_numeric(df["number_of_tenderers"], errors="coerce").fillna(3.0)
-    df["num_tenderers_clean"] = tenderers
-    df["is_single_bidder"] = (tenderers == 1).astype(int)
-    df["is_zero_bidder"] = (tenderers == 0).astype(int)
-    df["is_low_competition"] = (tenderers <= 2).astype(int)
+    # Gating: Single-bidder and zero-bidder risk indicators are valid ONLY
+    # after bids have been opened, evaluated, or awarded.
+    # At notice / pre-opening stage ('To be Opened', 'Cancelled', 'Retender'),
+    # bids have not been opened, so 0 or 1 bidder is not an anomaly.
+    bids_opened_stages = {
+        "AOC", "Financial Bid Opening", "Financial Evaluation", 
+        "Technical Evaluation", "Technical Bid Opening", "Bid Opening", "Evaluation"
+    }
+    stage_clean = df["stage"].astype(str).str.strip() if "stage" in df.columns else pd.Series("", index=df.index)
+    is_post_opening = stage_clean.isin(bids_opened_stages)
+    df["is_post_opening_stage"] = is_post_opening.astype(int)
+
+    raw_tenderers = pd.to_numeric(df["number_of_tenderers"], errors="coerce")
+    df["is_num_tenderers_missing"] = raw_tenderers.isna().astype(int)
     
-    # High value single bidder red flag (classic bid rigging / favoritism indicator)
+    # Impute missing tenderers with median (3.0) for continuous features
+    tenderers = raw_tenderers.fillna(3.0)
+    df["num_tenderers_clean"] = tenderers
+    
+    # Single and zero bidder indicators apply ONLY to post-opening / awarded stages
+    df["is_single_bidder"] = (is_post_opening & (raw_tenderers == 1)).astype(int)
+    df["is_zero_bidder"] = (is_post_opening & (raw_tenderers == 0)).astype(int)
+    df["is_low_competition"] = (is_post_opening & (raw_tenderers <= 2) & (raw_tenderers > 0)).astype(int)
+    
+    # High value single bidder red flag (only on evaluated/awarded contracts)
     df["high_value_single_bidder"] = (df["is_single_bidder"] & df["is_high_value"]).astype(int)
     
     # Ratio: competition vs log value
@@ -108,8 +140,15 @@ def extract_all_features(
     df["method_risk_weight"] = df["procurement_method"].apply(get_method_risk)
     
     # Procedural flags
-    df["allow_preferential_flag"] = df["allow_preferential"].fillna(False).astype(int)
-    df["allow_two_stage_flag"] = df["allow_two_stage"].fillna(False).astype(int)
+    if "allow_preferential" in df.columns:
+        df["allow_preferential_flag"] = df["allow_preferential"].fillna(False).astype(int)
+    else:
+        df["allow_preferential_flag"] = 0
+        
+    if "allow_two_stage" in df.columns:
+        df["allow_two_stage_flag"] = df["allow_two_stage"].fillna(False).astype(int)
+    else:
+        df["allow_two_stage_flag"] = 0
     
     # -------------------------------------------------------------
     # 5. Benford's Law Forensic Features

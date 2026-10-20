@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sys
 import time
 import numpy as np
@@ -75,6 +75,7 @@ def run_pipeline():
         "clean_estimated_value",
         "num_tenderers_clean",
         "submission_window_days",
+        "date_inversion_flag",
         "risk_score",
         "risk_level",
         "red_flags",

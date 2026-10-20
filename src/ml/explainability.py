@@ -1,4 +1,4 @@
-﻿import numpy as np
+import numpy as np
 import pandas as pd
 import shap
 import joblib
@@ -6,6 +6,8 @@ import joblib
 FEATURE_HUMAN_NAMES = {
     "log_estimated_value": "Contract Estimated Value",
     "submission_window_days": "Bidding Window Duration",
+    "submission_window_days_imputed": "Bidding Window Duration (Imputed)",
+    "date_inversion_flag": "Timeline Anomaly: Bid Opening Date Precedes Publication Date",
     "duration_days_clean": "Contract Execution Period",
     "buyer_value_zscore": "Tender Value Deviation from Buyer Department Median",
     "category_value_zscore": "Tender Value Deviation from Category Median",
@@ -25,23 +27,25 @@ FEATURE_HUMAN_NAMES = {
 
 def generate_auditor_explanation(row: pd.Series) -> str:
     """
-    Generates a concise, plain-English explanation for government auditors.
+    Generates a concise, plain-English explanation of unusual patterns and risk indicators for government auditors.
     """
     reasons = []
     
     # 1. Competition explanation
     if row.get("is_zero_bidder", 0) == 1:
-        reasons.append("Zero bidders participated despite tender release")
+        reasons.append("Zero bidders recorded upon tender opening / evaluation")
     elif row.get("is_single_bidder", 0) == 1:
         if row.get("clean_estimated_value", 0) >= 10_000_000:
-            reasons.append(f"Single-bidder monopoly on a high-value contract (₹{row.get('clean_estimated_value', 0):,.0f})")
+            reasons.append(f"Single-bidder participation pattern on a high-value contract (₹{row.get('clean_estimated_value', 0):,.0f})")
         else:
-            reasons.append("Single-bidder submission with no competitive bidding")
+            reasons.append("Single-bidder submission pattern with limited competition observed")
             
     # 2. Timing explanation
-    if row.get("is_extremely_short_submission", 0) == 1:
-        reasons.append(f"Critically short submission window of {row.get('submission_window_days', 0):.1f} days (statutory standard is 14-21 days)")
-    elif row.get("is_rushed_submission", 0) == 1:
+    if row.get("date_inversion_flag", 0) == 1:
+        reasons.append("Timeline recording anomaly: scheduled bid opening date chronologically precedes publication date")
+    elif row.get("is_extremely_short_submission", 0) == 1 and pd.notna(row.get("submission_window_days")):
+        reasons.append(f"Critically compressed submission window of {row.get('submission_window_days', 0):.1f} days (statutory standard is 14-21 days)")
+    elif row.get("is_rushed_submission", 0) == 1 and pd.notna(row.get("submission_window_days")):
         reasons.append(f"Rushed submission window of {row.get('submission_window_days', 0):.1f} days")
         
     if row.get("is_published_weekend", 0) == 1:
@@ -49,7 +53,7 @@ def generate_auditor_explanation(row: pd.Series) -> str:
         
     # 3. Contract splitting
     if row.get("splitting_risk_score", 0) > 0.5:
-        reasons.append(f"Potential contract splitting: value (₹{row.get('clean_estimated_value', 0):,.0f}) is just below regulatory threshold with {int(row.get('buyer_same_cat_recent_count', 0))} similar tenders in 14-day window")
+        reasons.append(f"Potential contract splitting risk indicator: value (₹{row.get('clean_estimated_value', 0):,.0f}) is near regulatory threshold with {int(row.get('buyer_same_cat_recent_count', 0))} similar tenders in 14-day window")
         
     # 4. Benford's law
     if row.get("benford_anomaly_score", 0) > 0.6:

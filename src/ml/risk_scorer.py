@@ -1,4 +1,4 @@
-﻿import numpy as np
+import numpy as np
 import pandas as pd
 
 def calculate_composite_risk_scores(
@@ -32,9 +32,11 @@ def calculate_composite_risk_scores(
     comp_comp = np.clip(comp_score, 0.0, 100.0)
     
     # Timing & Process Component (0 - 100)
+    inversion_series = df["date_inversion_flag"] if "date_inversion_flag" in df.columns else 0.0
     timing_score = (
         df["is_extremely_short_submission"] * 50.0 +
         (df["is_rushed_submission"] & (~df["is_extremely_short_submission"].astype(bool))) * 30.0 +
+        inversion_series * 30.0 +
         df["is_published_weekend"] * 20.0 +
         df["is_abnormally_long_window"] * 15.0
     )
@@ -85,27 +87,29 @@ def calculate_composite_risk_scores(
     # -------------------------------------------------------------
     def generate_red_flags(row):
         flags = []
-        if row["is_single_bidder"] == 1:
+        if row.get("is_single_bidder", 0) == 1:
             flags.append("SINGLE_BIDDER")
-        if row["is_zero_bidder"] == 1:
+        if row.get("is_zero_bidder", 0) == 1:
             flags.append("ZERO_BIDDERS")
-        if row["high_value_single_bidder"] == 1:
+        if row.get("high_value_single_bidder", 0) == 1:
             flags.append("HIGH_VALUE_SINGLE_BIDDER")
-        if row["is_extremely_short_submission"] == 1:
+        if row.get("is_extremely_short_submission", 0) == 1:
             flags.append("SUBMISSION_WINDOW_UNDER_3D")
-        elif row["is_rushed_submission"] == 1:
+        elif row.get("is_rushed_submission", 0) == 1:
             flags.append("RUSHED_SUBMISSION_WINDOW")
-        if row["is_published_weekend"] == 1:
+        if row.get("date_inversion_flag", 0) == 1:
+            flags.append("DATE_INVERSION_DETECTED")
+        if row.get("is_published_weekend", 0) == 1:
             flags.append("WEEKEND_PUBLICATION")
-        if row["near_threshold_flag"] == 1:
+        if row.get("near_threshold_flag", 0) == 1:
             flags.append("NEAR_STATUTORY_THRESHOLD")
-        if row["splitting_risk_score"] > 0.5:
+        if row.get("splitting_risk_score", 0) > 0.5:
             flags.append("POTENTIAL_CONTRACT_SPLITTING")
-        if row["benford_anomaly_score"] > 0.6:
+        if row.get("benford_anomaly_score", 0) > 0.6:
             flags.append("BENFORD_LAW_DEVIATION")
-        if row["buyer_value_zscore"] > 2.5:
+        if row.get("buyer_value_zscore", 0) > 2.5:
             flags.append("ABNORMAL_HIGH_VALUE_FOR_BUYER")
-        if row["is_single_procurement_method"] == 1:
+        if row.get("is_single_procurement_method", 0) == 1:
             flags.append("DIRECT_SINGLE_SOURCING")
             
         return "; ".join(flags) if flags else "NONE"

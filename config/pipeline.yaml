@@ -9,6 +9,7 @@ paths:
   scored_dir: "data/scored"
   models_dir: "models"
   outputs_dir: "outputs"
+  labels_dir: "data/labels"
 
 # Feature engineering and statutory parameters
 features:
@@ -59,6 +60,11 @@ model:
     max_samples: "auto"
     random_state: 42
 
+# Explainable AI (SHAP) configuration
+shap:
+  top_n_drivers: 3
+  batch_size: 5000
+
 # Composite Risk Scoring Configuration
 scoring:
   # Sub-pillar weights (must sum to 1.0)
@@ -96,3 +102,14 @@ scoring:
     critical_cutoff: 75.0
     high_cutoff: 55.0
     medium_cutoff: 30.0
+
+# Model Evaluation and Stability Configuration
+evaluation:
+  stability_seeds:
+    - 42
+    - 123
+    - 999
+  top_k_stability: 100
+  drift_psi_threshold: 0.25
+  drift_ks_threshold: 0.05
+  labels_file: "data/labels/known_cases.csv"

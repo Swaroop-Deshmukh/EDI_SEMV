@@ -5,7 +5,8 @@ Central configuration loader and schema validator for the AI Public Procurement
 Auditor pipeline.
 
 Reads config/pipeline.yaml and produces strongly-typed, validated configuration
-objects used across cleaning, feature engineering, model training, and scoring.
+objects used across cleaning, feature engineering, model training, scoring,
+SHAP explainability, and evaluation.
 """
 
 from dataclasses import dataclass, field
@@ -24,6 +25,7 @@ class PathsConfig:
     scored_dir: Path
     models_dir: Path
     outputs_dir: Path
+    labels_dir: Path
 
 
 @dataclass
@@ -76,6 +78,12 @@ class IsolationForestConfig:
 @dataclass
 class ModelConfig:
     isolation_forest: IsolationForestConfig
+
+
+@dataclass
+class ShapConfig:
+    top_n_drivers: int = 3
+    batch_size: int = 5000
 
 
 @dataclass
@@ -135,11 +143,22 @@ class ScoringConfig:
 
 
 @dataclass
+class EvaluationConfig:
+    stability_seeds: List[int] = field(default_factory=lambda: [42, 123, 999])
+    top_k_stability: int = 100
+    drift_psi_threshold: float = 0.25
+    drift_ks_threshold: float = 0.05
+    labels_file: Path = field(default_factory=lambda: REPO_ROOT / "data" / "labels" / "known_cases.csv")
+
+
+@dataclass
 class PipelineConfig:
     paths: PathsConfig
     features: FeaturesConfig
     model: ModelConfig
+    shap: ShapConfig
     scoring: ScoringConfig
+    evaluation: EvaluationConfig
 
 
 def _validate_config(cfg: PipelineConfig) -> None:
@@ -195,6 +214,7 @@ def load_pipeline_config(config_path: str | Path | None = None) -> PipelineConfi
         scored_dir=REPO_ROOT / paths_raw.get("scored_dir", "data/scored"),
         models_dir=REPO_ROOT / paths_raw.get("models_dir", "models"),
         outputs_dir=REPO_ROOT / paths_raw.get("outputs_dir", "outputs"),
+        labels_dir=REPO_ROOT / paths_raw.get("labels_dir", "data/labels"),
     )
 
     feat_raw = data.get("features", {})
@@ -242,6 +262,12 @@ def load_pipeline_config(config_path: str | Path | None = None) -> PipelineConfi
             max_samples=if_raw.get("max_samples", "auto"),
             random_state=int(if_raw.get("random_state", 42)),
         )
+    )
+
+    shap_raw = data.get("shap", {})
+    shap_cfg = ShapConfig(
+        top_n_drivers=int(shap_raw.get("top_n_drivers", 3)),
+        batch_size=int(shap_raw.get("batch_size", 5000)),
     )
 
     score_raw = data.get("scoring", {})
@@ -300,11 +326,22 @@ def load_pipeline_config(config_path: str | Path | None = None) -> PipelineConfi
         risk_bands=risk_bands,
     )
 
+    eval_raw = data.get("evaluation", {})
+    evaluation = EvaluationConfig(
+        stability_seeds=[int(s) for s in eval_raw.get("stability_seeds", [42, 123, 999])],
+        top_k_stability=int(eval_raw.get("top_k_stability", 100)),
+        drift_psi_threshold=float(eval_raw.get("drift_psi_threshold", 0.25)),
+        drift_ks_threshold=float(eval_raw.get("drift_ks_threshold", 0.05)),
+        labels_file=REPO_ROOT / eval_raw.get("labels_file", "data/labels/known_cases.csv"),
+    )
+
     cfg = PipelineConfig(
         paths=paths,
         features=features,
         model=model,
+        shap=shap_cfg,
         scoring=scoring,
+        evaluation=evaluation,
     )
 
     _validate_config(cfg)

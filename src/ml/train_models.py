@@ -5,8 +5,13 @@ Training and inference routines for unsupervised anomaly detection (Isolation Fo
 with RobustScaler feature normalization.
 
 Model parameters are loaded from config/pipeline.yaml via src.config.
+Artifacts are automatically versioned with training date and config hash, and the
+exact training configuration is recorded next to the model.
 """
 
+from datetime import datetime
+import hashlib
+import json
 import os
 from pathlib import Path
 import joblib
@@ -59,6 +64,16 @@ def _prepare_feature_matrix(features_df: pd.DataFrame, feature_names: list[str])
     return X.fillna(0.0)
 
 
+def compute_model_config_hash(model_params: dict, feature_names: list[str]) -> str:
+    """Generate deterministic SHA-256 hash of training parameters and feature set."""
+    payload = {
+        "params": model_params,
+        "features": sorted(feature_names),
+    }
+    encoded = json.dumps(payload, sort_keys=True).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def train_isolation_forest(
     features_df: pd.DataFrame,
     contamination: float = None,
@@ -68,15 +83,39 @@ def train_isolation_forest(
 ):
     """
     Trains an Isolation Forest anomaly detector on the engineered feature matrix.
-    Saves scaler and model bundle to disk.
+    Saves scaler and model bundle to disk with automated versioning (date + config hash)
+    and writes metadata configuration JSON next to the model.
+
     Returns:
-      - trained model dict {model, scaler, feature_names}
+      - trained model dict {model, scaler, feature_names, versioned_path, meta_path}
       - anomaly_scores array (0 to 1, where 1 is highest anomaly)
     """
     cfg = model_cfg or config.model.isolation_forest
     contam = contamination if contamination is not None else cfg.contamination
     n_est = n_estimators if n_estimators is not None else cfg.n_estimators
-    save_path = model_save_path or str(config.paths.models_dir / "isolation_forest.joblib")
+
+    models_dir = config.paths.models_dir
+    models_dir.mkdir(parents=True, exist_ok=True)
+
+    model_params = {
+        "contamination": contam,
+        "n_estimators": n_est,
+        "max_samples": cfg.max_samples,
+        "random_state": cfg.random_state,
+    }
+    cfg_hash = compute_model_config_hash(model_params, MODEL_FEATURES)
+    date_str = datetime.now().strftime("%Y%m%d")
+
+    canonical_save_path = Path(model_save_path) if model_save_path else models_dir / "isolation_forest.joblib"
+    target_dir = canonical_save_path.parent
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    versioned_filename = f"isolation_forest_{date_str}_{cfg_hash[:8]}.joblib"
+    versioned_save_path = target_dir / versioned_filename
+
+    meta_filename = f"isolation_forest_{date_str}_{cfg_hash[:8]}_meta.json"
+    versioned_meta_path = target_dir / meta_filename
+    canonical_meta_path = target_dir / "isolation_forest_meta.json"
 
     X = _prepare_feature_matrix(features_df, MODEL_FEATURES)
 
@@ -101,18 +140,49 @@ def train_isolation_forest(
     min_s, max_s = inv_scores.min(), inv_scores.max()
     norm_scores = (inv_scores - min_s) / (max_s - min_s + 1e-8)
 
-    # Save model bundle
-    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    # Prepare model bundle
     bundle = {
         "model": iso_forest,
         "scaler": scaler,
         "features": MODEL_FEATURES,
         "min_score": float(min_s),
         "max_score": float(max_s),
+        "version": versioned_filename,
+        "config_hash": cfg_hash,
     }
-    joblib.dump(bundle, save_path)
-    logger.info("Isolation Forest trained and saved to %s", save_path)
 
+    # Save versioned and canonical model bundles
+    joblib.dump(bundle, versioned_save_path)
+    joblib.dump(bundle, canonical_save_path)
+    logger.info("Isolation Forest saved to %s (and canonical %s)", versioned_save_path.name, canonical_save_path.name)
+
+    # Record training metadata next to model
+    meta_info = {
+        "model_filename": versioned_filename,
+        "canonical_filename": canonical_save_path.name,
+        "training_timestamp": datetime.now().isoformat(),
+        "config_hash": cfg_hash,
+        "model_type": "IsolationForest",
+        "model_parameters": model_params,
+        "training_rows": len(features_df),
+        "feature_count": len(MODEL_FEATURES),
+        "feature_names": MODEL_FEATURES,
+        "score_distribution": {
+            "min_raw_score": float(min_s),
+            "max_raw_score": float(max_s),
+            "mean_anomaly_score": round(float(norm_scores.mean()), 4),
+        },
+    }
+
+    with open(versioned_meta_path, "w", encoding="utf-8") as f:
+        json.dump(meta_info, f, indent=2)
+    with open(canonical_meta_path, "w", encoding="utf-8") as f:
+        json.dump(meta_info, f, indent=2)
+
+    logger.info("Recorded training configuration to %s", versioned_meta_path.name)
+
+    bundle["versioned_path"] = str(versioned_save_path)
+    bundle["meta_path"] = str(versioned_meta_path)
     return bundle, norm_scores
 
 

@@ -9,6 +9,7 @@ Usage:
     python -m src.pipeline run --stage features
     python -m src.pipeline run --stage train
     python -m src.pipeline run --stage score
+    python -m src.pipeline run --stage evaluate
     python -m src.pipeline run --stage all
     python -m src.pipeline run --stage all --config config/pipeline.yaml
 """
@@ -30,7 +31,7 @@ def stage_clean(cfg) -> None:
     logger.info("=" * 70)
     logger.info("STAGE: CLEAN — Ingesting, cleaning, and validating raw datasets")
     logger.info("=" * 70)
-    
+
     from src.cleaning.clean_ted import (
         ingest_raw,
         rename_columns,
@@ -90,7 +91,7 @@ def stage_features(cfg) -> pd.DataFrame:
     logger.info("=" * 70)
     logger.info("STAGE: FEATURES — Engineering forensic and anomaly features")
     logger.info("=" * 70)
-    
+
     from src.features.build_features import extract_all_features
 
     tenders_path = cfg.paths.processed_dir / "tenders.csv"
@@ -99,7 +100,7 @@ def stage_features(cfg) -> pd.DataFrame:
 
     tenders_df = pd.read_csv(tenders_path, low_memory=False)
     features_df = extract_all_features(tenders_df, features_cfg=cfg.features)
-    
+
     # Save intermediate features
     out_features = cfg.paths.processed_dir / "features.csv"
     features_df.to_csv(out_features, index=False)
@@ -112,7 +113,7 @@ def stage_train(cfg) -> None:
     logger.info("=" * 70)
     logger.info("STAGE: TRAIN — Training Isolation Forest anomaly detector")
     logger.info("=" * 70)
-    
+
     from src.ml.train_models import train_isolation_forest
 
     features_path = cfg.paths.processed_dir / "features.csv"
@@ -132,18 +133,46 @@ def stage_train(cfg) -> None:
 
 
 def stage_score(cfg) -> pd.DataFrame:
-    """Compute composite risk scores and generate final audit outputs."""
+    """Compute composite risk scores, batch SHAP drivers, and generate final audit outputs."""
     logger.info("=" * 70)
-    logger.info("STAGE: SCORE — Calculating composite risk scores and audit explanations")
+    logger.info("STAGE: SCORE — Calculating composite risk scores, SHAP drivers, and audit explanations")
     logger.info("=" * 70)
-    
+
     from src.ml.run_ml_pipeline import run_pipeline
 
     return run_pipeline(cfg=cfg)
 
 
+def stage_evaluate(cfg) -> dict:
+    """Execute model evaluation battery (seed stability, weight sensitivity, labels, drift)."""
+    logger.info("=" * 70)
+    logger.info("STAGE: EVALUATE — Running model evaluation and stability checks")
+    logger.info("=" * 70)
+
+    from src.ml.evaluate import run_model_evaluation
+
+    tenders_scored_path = cfg.paths.scored_dir / "tenders_scored.csv"
+    features_path = cfg.paths.processed_dir / "features.csv"
+
+    if not tenders_scored_path.exists():
+        logger.info("tenders_scored.csv not found; running score stage first...")
+        scored_df = stage_score(cfg)
+    else:
+        scored_df = pd.read_csv(tenders_scored_path, low_memory=False)
+
+    if not features_path.exists():
+        features_df = stage_features(cfg)
+    else:
+        features_df = pd.read_csv(features_path, low_memory=False)
+
+    report_path = str(cfg.paths.outputs_dir / "model_evaluation_report.md")
+    eval_res = run_model_evaluation(scored_df, features_df, report_out_path=report_path)
+    logger.info("Evaluation stage completed successfully.")
+    return eval_res
+
+
 def stage_all(cfg) -> None:
-    """Run full pipeline from raw data (or processed tables) to scored output."""
+    """Run full pipeline from raw data (or processed tables) to scored output and evaluation."""
     raw_main = cfg.paths.raw_dir / "ted" / "main.csv"
     if raw_main.exists():
         logger.info("Raw TED data detected. Executing stage: clean...")
@@ -158,10 +187,11 @@ def stage_all(cfg) -> None:
                 "Please refer to DATA_SOURCES.md or run python scripts/download_raw_data.py."
             )
 
-    # Feature extraction -> Model training -> Risk scoring
+    # Feature extraction -> Model training -> Risk scoring -> Model evaluation
     stage_features(cfg)
     stage_train(cfg)
     stage_score(cfg)
+    stage_evaluate(cfg)
 
 
 def main():
@@ -176,7 +206,7 @@ def main():
     run_parser.add_argument(
         "--stage",
         required=True,
-        choices=["clean", "features", "train", "score", "all"],
+        choices=["clean", "features", "train", "score", "evaluate", "all"],
         help="Pipeline stage to execute.",
     )
     run_parser.add_argument(
@@ -199,6 +229,8 @@ def main():
             stage_train(cfg)
         elif args.stage == "score":
             stage_score(cfg)
+        elif args.stage == "evaluate":
+            stage_evaluate(cfg)
         elif args.stage == "all":
             stage_all(cfg)
 

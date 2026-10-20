@@ -25,7 +25,8 @@ docs/
 │   ├── schema_validation_report.md       # PostgreSQL DDL type validation and constraint checks
 │   └── final_validation_report.md        # Pre-ML dataset integrity validation
 └── ml/
-    └── ml_audit_report.md                # Isolation Forest anomaly score distribution & audit findings
+    ├── ml_audit_report.md                # Isolation Forest anomaly score distribution & audit findings
+    └── model_evaluation_report.md        # Stability, sensitivity, benchmark & drift evaluation
 ```
 
 ---
@@ -69,3 +70,5 @@ docs/
 
 - **[ML Pipeline Audit Report](ml/ml_audit_report.md):**  
   Runtime audit report generated after scoring the corpus. Documents the risk band distribution, top flagged red flags (`DATE_INVERSION_DETECTED`, `SINGLE_BIDDER`, `NEAR_STATUTORY_THRESHOLD`), top high-risk tenders, and procuring entity anomaly rankings.
+- **[Model Evaluation & Measurability Report](ml/model_evaluation_report.md):**  
+  Evaluation report documenting Isolation Forest statistical limitations, random seed stability across multiple runs, scoring weight sensitivity analysis, ground-truth benchmarking status, and feature distribution drift.

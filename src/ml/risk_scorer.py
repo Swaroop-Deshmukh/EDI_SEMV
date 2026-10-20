@@ -87,19 +87,20 @@ def calculate_composite_risk_scores(
     df["score_forensic_component"] = np.round(forensic_comp, 1)
 
     # -------------------------------------------------------------
-    # 3. Risk Level Categorization
+    # 3. Risk Band Categorization (Low / Medium / High / Critical)
     # -------------------------------------------------------------
     def assign_risk_band(score):
         if score >= rb.critical_cutoff:
-            return "CRITICAL"
+            return "Critical"
         elif score >= rb.high_cutoff:
-            return "HIGH"
+            return "High"
         elif score >= rb.medium_cutoff:
-            return "MEDIUM"
+            return "Medium"
         else:
-            return "LOW"
+            return "Low"
 
-    df["risk_level"] = df["risk_score"].apply(assign_risk_band)
+    df["risk_band"] = df["risk_score"].apply(assign_risk_band)
+    df["risk_level"] = df["risk_band"].str.upper()
 
     # -------------------------------------------------------------
     # 4. Red Flag Tags Generation

@@ -72,3 +72,10 @@ docs/
   Runtime audit report generated after scoring the corpus. Documents the risk band distribution, top flagged red flags (`DATE_INVERSION_DETECTED`, `SINGLE_BIDDER`, `NEAR_STATUTORY_THRESHOLD`), top high-risk tenders, and procuring entity anomaly rankings.
 - **[Model Evaluation & Measurability Report](ml/model_evaluation_report.md):**  
   Evaluation report documenting Isolation Forest statistical limitations, random seed stability across multiple runs, scoring weight sensitivity analysis, ground-truth benchmarking status, and feature distribution drift.
+
+---
+
+## 5. Database Architecture & Bulk Ingestion
+
+- **[Phase 4 Database Implementation Report](phase_4_report.md):**  
+  Architecture report covering PostgreSQL schema review, Alembic migrations, append-only audit log trigger, idempotent bulk loading, full-text search, and row-count reconciliation across 273,957 records.

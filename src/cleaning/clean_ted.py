@@ -26,6 +26,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from src.cleaning.validation import validate_all_processed
+
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 # ---------------------------------------------------------------------------
@@ -123,7 +125,15 @@ def ingest_raw() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame
     """Read all 4 TED raw CSVs. Returns (main, milestones, fee, docs)."""
     log.info("Reading raw TED files...")
 
-    main = pd.read_csv(RAW_TED / "main.csv",                   dtype=str, keep_default_na=False)
+    main_csv = RAW_TED / "main.csv"
+    if not main_csv.exists():
+        raise FileNotFoundError(
+            f"Raw TED dataset not found at {RAW_TED}. "
+            "Please refer to DATA_SOURCES.md or run 'python scripts/download_raw_data.py' "
+            "to acquire and unpack the raw data."
+        )
+
+    main = pd.read_csv(main_csv,                                dtype=str, keep_default_na=False)
     mils = pd.read_csv(RAW_TED / "tender_milestones.csv",       dtype=str, keep_default_na=False)
     fee  = pd.read_csv(RAW_TED / "tender_participationFee.csv", dtype=str, keep_default_na=False)
     docs = pd.read_csv(RAW_TED / "tender_documents.csv",        dtype=str, keep_default_na=False)
@@ -779,6 +789,9 @@ def main():
     tenders    = build_tenders(main_df, buyers)
     items      = build_items(main_df, tenders)
     milestones = build_milestones(mils_df, tenders)
+
+    # Validate processed tables with Pandera (fails loudly on any schema or FK violations)
+    validate_all_processed(buyers, tenders, items, milestones, fail_loudly=True)
 
     # Write outputs
     write_outputs(buyers, tenders, items, milestones)

@@ -1,9 +1,9 @@
 # AI Public Procurement Auditor — ML Pipeline Audit Report
 
-**Generated:** 2026-09-18 14:01:42  
+**Generated:** 2026-10-20 12:38:34  
 **Total Records Analyzed:** 34,232  
 **Total Contract Volume Analyzed:** ₹1,022,238,626,887.00  
-**Execution Runtime:** 13.66 seconds  
+**Execution Runtime:** 5.18 seconds  
 
 ---
 
@@ -11,10 +11,10 @@
 
 | Risk Level | Score Range | Tender Count | % of Tenders | Total Value at Risk (INR) | % of Total Value |
 |---|---|---|---|---|---|
-| **CRITICAL** | 75.0 – 100.0 | 2 | 0.0% | ₹3,217,693,000.00 | 0.3% |
-| **HIGH** | 55.0 – 74.9 | 380 | 1.1% | ₹70,971,457,554.00 | 6.9% |
-| **MEDIUM** | 30.0 – 54.9 | 8,809 | 25.7% | ₹499,089,204,131.00 | 48.8% |
-| **LOW** | 0.0 – 29.9 | 25,041 | 73.2% | ₹448,960,272,202.00 | 43.9% |
+| **CRITICAL** | 75.0 – 100.0 | 1 | 0.0% | ₹3,000,000,000.00 | 0.3% |
+| **HIGH** | 55.0 – 74.9 | 139 | 0.4% | ₹24,168,443,299.00 | 2.4% |
+| **MEDIUM** | 30.0 – 54.9 | 5,189 | 15.2% | ₹397,889,527,864.00 | 38.9% |
+| **LOW** | 0.0 – 29.9 | 28,903 | 84.4% | ₹597,180,655,724.00 | 58.4% |
 
 ---
 
@@ -22,15 +22,15 @@
 
 | Red Flag Indicator | Occurrences | % of Total Tenders | Description |
 |---|---|---|---|
-| `SUBMISSION_WINDOW_UNDER_3D` | 10,335 | 30.2% | Forensic anomaly pattern |
+| `DATE_INVERSION_DETECTED` | 10,197 | 29.8% | Forensic anomaly pattern |
 | `WEEKEND_PUBLICATION` | 6,541 | 19.1% | Forensic anomaly pattern |
-| `SINGLE_BIDDER` | 4,532 | 13.2% | Forensic anomaly pattern |
 | `NEAR_STATUTORY_THRESHOLD` | 3,742 | 10.9% | Forensic anomaly pattern |
 | `POTENTIAL_CONTRACT_SPLITTING` | 3,685 | 10.8% | Forensic anomaly pattern |
-| `ZERO_BIDDERS` | 3,644 | 10.6% | Forensic anomaly pattern |
-| `HIGH_VALUE_SINGLE_BIDDER` | 1,786 | 5.2% | Forensic anomaly pattern |
+| `SINGLE_BIDDER` | 2,928 | 8.6% | Forensic anomaly pattern |
 | `RUSHED_SUBMISSION_WINDOW` | 1,319 | 3.9% | Forensic anomaly pattern |
+| `HIGH_VALUE_SINGLE_BIDDER` | 1,104 | 3.2% | Forensic anomaly pattern |
 | `ABNORMAL_HIGH_VALUE_FOR_BUYER` | 504 | 1.5% | Forensic anomaly pattern |
+| `ZERO_BIDDERS` | 279 | 0.8% | Forensic anomaly pattern |
 | `BENFORD_LAW_DEVIATION` | 201 | 0.6% | Forensic anomaly pattern |
 
 ---
@@ -39,16 +39,16 @@
 
 | Rank | Tender ID / OCID | Buyer Department | Estimated Value (INR) | Bidders | Window (Days) | Risk Score | Primary Audit Finding |
 |---|---|---|---|---|---|---|---|
-| 1 | `2020_NHM_17330_1` | National Health Mission | ₹3,000,000,000 | 1 | 3.1 | **78.6** (CRITICAL) | Single-bidder monopoly on a high-value contract (₹3,000,000,000); Rushed submission window of 3.1 da... |
-| 2 | `2019_ID_14136_1` | Irrigation Department | ₹217,693,000 | 1 | -30.0 | **76.6** (CRITICAL) | Single-bidder monopoly on a high-value contract (₹217,693,000); Critically short submission window o... |
-| 3 | `2018_PWBNH_9862_1` | Public Works Building And Nh D | ₹91,500,000 | 1 | -218.8 | **74.7** (HIGH) | Single-bidder monopoly on a high-value contract (₹91,500,000); Critically short submission window of... |
-| 4 | `2018_GMC_4952_54` | Guwahati Municipal Corporation | ₹25,317,000 | 1 | -316.0 | **73.5** (HIGH) | Single-bidder monopoly on a high-value contract (₹25,317,000); Critically short submission window of... |
-| 5 | `2018_PWD_9258_1` | Public Works Roads Department | ₹12,770,000 | 1 | -58.2 | **73.2** (HIGH) | Single-bidder monopoly on a high-value contract (₹12,770,000); Critically short submission window of... |
-| 6 | `2020_CD_17932_1` | Cooperation Department | ₹20,000,000 | 1 | -165.0 | **72.2** (HIGH) | Single-bidder monopoly on a high-value contract (₹20,000,000); Critically short submission window of... |
-| 7 | `2020_PWD_15857_1` | Public Works Roads Department | ₹16,252,000 | 1 | -282.0 | **72.0** (HIGH) | Single-bidder monopoly on a high-value contract (₹16,252,000); Critically short submission window of... |
-| 8 | `2018_WPTBC_7490_3` | Welfare Of Plain Tribes And Ba | ₹76,719,030 | 1 | -111.0 | **70.9** (HIGH) | Single-bidder monopoly on a high-value contract (₹76,719,030); Critically short submission window of... |
-| 9 | `2018_PWD_9854_12` | Public Works Roads Department | ₹15,000,000 | 1 | -158.0 | **70.8** (HIGH) | Single-bidder monopoly on a high-value contract (₹15,000,000); Critically short submission window of... |
-| 10 | `2018_PWBNH_10271_1` | Public Works Building And Nh D | ₹519,398,532 | 1 | 263.1 | **70.7** (HIGH) | Single-bidder monopoly on a high-value contract (₹519,398,532); Potential contract splitting: value ... |
+| 1 | `2020_NHM_17330_1` | National Health Mission | ₹3,000,000,000 | 1 | 3.1 | **80.5** (CRITICAL) | Single-bidder participation pattern on a high-value contract (₹3,000,000,000); Rushed submission win... |
+| 2 | `2019_ID_14136_1` | Irrigation Department | ₹217,693,000 | 1 | nan | **71.0** (HIGH) | Single-bidder participation pattern on a high-value contract (₹217,693,000); Timeline recording anom... |
+| 3 | `2018_PWBNH_10271_1` | Public Works Building And Nh D | ₹519,398,532 | 1 | 263.1 | **70.5** (HIGH) | Single-bidder participation pattern on a high-value contract (₹519,398,532); Potential contract spli... |
+| 4 | `2021_PWD_21337_1` | Public Works Roads Department | ₹33,721,000 | 1 | 2.9 | **68.8** (HIGH) | Single-bidder participation pattern on a high-value contract (₹33,721,000); Critically compressed su... |
+| 5 | `2018_PWD_9258_1` | Public Works Roads Department | ₹12,770,000 | 1 | nan | **67.9** (HIGH) | Single-bidder participation pattern on a high-value contract (₹12,770,000); Timeline recording anoma... |
+| 6 | `2019_BoTC_14675_1` | Bodoland Territorial Council | ₹165,377,000 | 1 | 1.0 | **66.9** (HIGH) | Single-bidder participation pattern on a high-value contract (₹165,377,000); Critically compressed s... |
+| 7 | `2018_WPTBC_7490_3` | Welfare Of Plain Tribes And Ba | ₹76,719,030 | 1 | nan | **66.7** (HIGH) | Single-bidder participation pattern on a high-value contract (₹76,719,030); Timeline recording anoma... |
+| 8 | `2020_PWBNH_19687_1` | Public Works Building And Nh D | ₹3,804,900,000 | 1 | 12.9 | **66.6** (HIGH) | Single-bidder participation pattern on a high-value contract (₹3,804,900,000); Potential contract sp... |
+| 9 | `2018_DoWR_5168_2` | Department Of Water Resources | ₹14,492,585 | 1 | 5.8 | **66.5** (HIGH) | Single-bidder participation pattern on a high-value contract (₹14,492,585); Rushed submission window... |
+| 10 | `2020_CD_17932_1` | Cooperation Department | ₹20,000,000 | 1 | nan | **66.4** (HIGH) | Single-bidder participation pattern on a high-value contract (₹20,000,000); Timeline recording anoma... |
 
 ---
 
@@ -56,16 +56,16 @@
 
 | Procuring Department | Total Tenders | High/Critical Count | Anomaly Rate (%) | Total Spend (INR) |
 |---|---|---|---|---|
-| Finance Department - World Bank Tenders | 53 | 3 | **5.7%** | ₹933,755,000 |
-| Guwahati Smart City Ltd. | 55 | 2 | **3.6%** | ₹17,315,462,144 |
-| Cooperation Department | 236 | 8 | **3.4%** | ₹4,647,949,362 |
-| Directorate Of Sports And Youth Welfare  | 103 | 3 | **2.9%** | ₹675,074,511 |
-| Public Works Building And Nh Department | 2,357 | 61 | **2.6%** | ₹230,474,691,141 |
-| Urban Development Department | 462 | 11 | **2.4%** | ₹28,319,185,846 |
-| Health And Family Welfare Department | 718 | 16 | **2.2%** | ₹12,101,308,338 |
-| Public Health Engineering Department | 610 | 13 | **2.1%** | ₹11,875,641,088 |
-| Karbi Anglong Autonomous Council | 260 | 5 | **1.9%** | ₹19,480,776,315 |
-| Guwahati Municipal Corporation | 878 | 15 | **1.7%** | ₹9,650,940,574 |
+| Directorate Of Sports And Youth Welfare  | 103 | 2 | **1.9%** | ₹675,074,511 |
+| Finance Department - World Bank Tenders | 53 | 1 | **1.9%** | ₹933,755,000 |
+| Guwahati Smart City Ltd. | 55 | 1 | **1.8%** | ₹17,315,462,144 |
+| Assam Police | 151 | 2 | **1.3%** | ₹988,188,436 |
+| Public Works Building And Nh Department | 2,357 | 30 | **1.3%** | ₹230,474,691,141 |
+| Health And Family Welfare Department | 718 | 8 | **1.1%** | ₹12,101,308,338 |
+| Public Health Engineering Department | 610 | 6 | **1.0%** | ₹11,875,641,088 |
+| Pr. Chief Conservator Of Forest And Head | 244 | 2 | **0.8%** | ₹1,580,854,773 |
+| Public Works Roads Department | 10,724 | 50 | **0.5%** | ₹278,028,859,121 |
+| Guwahati Municipal Corporation | 878 | 4 | **0.5%** | ₹9,650,940,574 |
 
 ---
 

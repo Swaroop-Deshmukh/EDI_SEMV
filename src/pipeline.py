@@ -171,6 +171,21 @@ def stage_evaluate(cfg) -> dict:
     return eval_res
 
 
+def stage_load_db(cfg, database_url: str = None) -> None:
+    """Execute idempotent bulk load into PostgreSQL database and reconcile counts."""
+    logger.info("=" * 70)
+    logger.info("STAGE: LOAD_DB — Ingesting processed and scored data into PostgreSQL")
+    logger.info("=" * 70)
+    from src.db.load_postgres import load_all
+    load_all(
+        database_url=database_url,
+        processed_dir=cfg.paths.processed_dir,
+        scored_dir=cfg.paths.scored_dir,
+        model_version=cfg.scoring.model_version if hasattr(cfg, "scoring") else "1.0.0",
+    )
+    logger.info("Database loading and reconciliation completed successfully.")
+
+
 def stage_all(cfg) -> None:
     """Run full pipeline from raw data (or processed tables) to scored output and evaluation."""
     raw_main = cfg.paths.raw_dir / "ted" / "main.csv"
@@ -206,13 +221,18 @@ def main():
     run_parser.add_argument(
         "--stage",
         required=True,
-        choices=["clean", "features", "train", "score", "evaluate", "all"],
+        choices=["clean", "features", "train", "score", "evaluate", "load_db", "all"],
         help="Pipeline stage to execute.",
     )
     run_parser.add_argument(
         "--config",
         default=None,
         help="Path to YAML configuration file (default: config/pipeline.yaml).",
+    )
+    run_parser.add_argument(
+        "--database-url",
+        default=None,
+        help="Database URL for load_db stage.",
     )
 
     args = parser.parse_args()
@@ -231,6 +251,8 @@ def main():
             stage_score(cfg)
         elif args.stage == "evaluate":
             stage_evaluate(cfg)
+        elif args.stage == "load_db":
+            stage_load_db(cfg, database_url=args.database_url)
         elif args.stage == "all":
             stage_all(cfg)
 

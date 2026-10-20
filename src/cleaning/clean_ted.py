@@ -736,10 +736,11 @@ Source: `data/raw/ted/`
     report_path = LOG_DIR / "cleaning_report.md"
     with open(report_path, "w", encoding="utf-8") as fh:
         fh.write(report)
-    root_report = BASE_DIR / "cleaning_report.md"
-    with open(root_report, "w", encoding="utf-8") as fh:
+    docs_report = BASE_DIR / "docs" / "validation" / "cleaning_report.md"
+    docs_report.parent.mkdir(parents=True, exist_ok=True)
+    with open(docs_report, "w", encoding="utf-8") as fh:
         fh.write(report)
-    log.info("Cleaning report written to %s and %s", report_path, root_report)
+    log.info("Cleaning report written to %s and %s", report_path, docs_report)
 
 
 # ===========================================================================

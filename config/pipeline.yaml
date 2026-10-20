@@ -1,0 +1,98 @@
+# ===========================================================================
+# AI Public Procurement Auditor — Pipeline Configuration
+# ===========================================================================
+
+# Directory and file paths (relative to repository root)
+paths:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  scored_dir: "data/scored"
+  models_dir: "models"
+  outputs_dir: "outputs"
+
+# Feature engineering and statutory parameters
+features:
+  statutory:
+    standard_window_days: 30
+    short_window_days: 14
+    extremely_short_window_days: 3
+    short_duration_days: 30
+    high_value_threshold_inr: 50000000.0  # ₹5 Crore
+    rushed_window_days: 7.0
+    abnormally_long_window_days: 180.0
+    weekend_day_index: 5
+
+  contract_splitting:
+    rolling_windows_days:
+      - 30
+      - 60
+    window_days: 14
+    proximity_margin_pct: 0.10
+    thresholds:
+      - 500000.0       # 5 Lakhs
+      - 1000000.0      # 10 Lakhs
+      - 2500000.0      # 25 Lakhs
+      - 5000000.0      # 50 Lakhs
+      - 10000000.0     # 1 Crore
+      - 50000000.0     # 5 Crores
+      - 100000000.0    # 10 Crores
+
+  benford:
+    significance_alpha: 0.05
+    min_sample_size: 50
+
+  post_opening_stages:
+    - "AOC"
+    - "Financial Evaluation"
+    - "Technical Evaluation"
+    - "Financial Bid Opening"
+    - "Technical Bid Opening"
+    - "Evaluation"
+    - "Bid Opening"
+    - "Retender"
+
+# Unsupervised Machine Learning Model
+model:
+  isolation_forest:
+    contamination: 0.05
+    n_estimators: 200
+    max_samples: "auto"
+    random_state: 42
+
+# Composite Risk Scoring Configuration
+scoring:
+  # Sub-pillar weights (must sum to 1.0)
+  weights:
+    model: 0.35
+    procurement: 0.25
+    timing: 0.20
+    forensic: 0.20
+
+  # Rule point assignments
+  rules:
+    competition:
+      single_bidder: 35.0
+      zero_bidder: 45.0
+      high_value_single_bidder: 25.0
+      method_risk_weight: 20.0
+
+    timing:
+      extremely_short_submission: 50.0
+      rushed_submission: 30.0
+      date_inversion: 30.0
+      published_weekend: 20.0
+      abnormally_long_window: 15.0
+
+    forensic:
+      benford_anomaly: 40.0
+      splitting_risk: 45.0
+      buyer_zscore_high: 20.0
+      category_zscore_high: 15.0
+      buyer_zscore_cutoff: 2.0
+      category_zscore_cutoff: 2.5
+
+  # Categorical risk band cutoffs
+  risk_bands:
+    critical_cutoff: 75.0
+    high_cutoff: 55.0
+    medium_cutoff: 30.0

@@ -1,9 +1,24 @@
+"""
+train_models.py
+---------------
+Training and inference routines for unsupervised anomaly detection (Isolation Forest)
+with RobustScaler feature normalization.
+
+Model parameters are loaded from config/pipeline.yaml via src.config.
+"""
+
 import os
+from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import RobustScaler
+
+from src.config import config
+from src.logger import get_logger
+
+logger = get_logger("train_models")
 
 MODEL_FEATURES = [
     "log_estimated_value",
@@ -23,8 +38,9 @@ MODEL_FEATURES = [
     "high_value_single_bidder",
     "is_published_weekend",
     "near_threshold_flag",
-    "buyer_same_cat_recent_count"
+    "buyer_same_cat_recent_count",
 ]
+
 
 def _prepare_feature_matrix(features_df: pd.DataFrame, feature_names: list[str]) -> pd.DataFrame:
     """Safely extracts and explicitly handles missing values across model features."""
@@ -42,67 +58,83 @@ def _prepare_feature_matrix(features_df: pd.DataFrame, feature_names: list[str])
             X[col] = 0.0
     return X.fillna(0.0)
 
+
 def train_isolation_forest(
     features_df: pd.DataFrame,
-    contamination: float = 0.05,
-    n_estimators: int = 200,
-    model_save_path: str = "models/isolation_forest.joblib"
+    contamination: float = None,
+    n_estimators: int = None,
+    model_save_path: str = None,
+    model_cfg=None,
 ):
     """
     Trains an Isolation Forest anomaly detector on the engineered feature matrix.
-    Saves scaler and model to disk.
+    Saves scaler and model bundle to disk.
     Returns:
       - trained model dict {model, scaler, feature_names}
       - anomaly_scores array (0 to 1, where 1 is highest anomaly)
     """
+    cfg = model_cfg or config.model.isolation_forest
+    contam = contamination if contamination is not None else cfg.contamination
+    n_est = n_estimators if n_estimators is not None else cfg.n_estimators
+    save_path = model_save_path or str(config.paths.models_dir / "isolation_forest.joblib")
+
     X = _prepare_feature_matrix(features_df, MODEL_FEATURES)
-    
+
     scaler = RobustScaler()
     X_scaled = scaler.fit_transform(X)
-    
+
     iso_forest = IsolationForest(
-        n_estimators=n_estimators,
-        contamination=contamination,
-        max_samples="auto",
-        random_state=42,
-        n_jobs=-1
+        n_estimators=n_est,
+        contamination=contam,
+        max_samples=cfg.max_samples,
+        random_state=cfg.random_state,
+        n_jobs=-1,
     )
-    
+
     iso_forest.fit(X_scaled)
-    
+
     # Raw decision function: negative values indicate outliers
     raw_scores = iso_forest.decision_function(X_scaled)
-    
+
     # Invert and normalize to [0, 1] range (1 = extreme outlier, 0 = normal)
-    # Min-max normalization on inverted scores
     inv_scores = -raw_scores
     min_s, max_s = inv_scores.min(), inv_scores.max()
     norm_scores = (inv_scores - min_s) / (max_s - min_s + 1e-8)
-    
+
     # Save model bundle
-    os.makedirs(os.path.dirname(model_save_path), exist_ok=True)
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
     bundle = {
         "model": iso_forest,
         "scaler": scaler,
         "features": MODEL_FEATURES,
         "min_score": float(min_s),
-        "max_score": float(max_s)
+        "max_score": float(max_s),
     }
-    joblib.dump(bundle, model_save_path)
-    print(f"[+] Isolation Forest trained and saved to {model_save_path}")
-    
+    joblib.dump(bundle, save_path)
+    logger.info("Isolation Forest trained and saved to %s", save_path)
+
     return bundle, norm_scores
 
-def predict_anomaly_scores(features_df: pd.DataFrame, model_bundle_path: str = "models/isolation_forest.joblib") -> np.ndarray:
+
+def predict_anomaly_scores(
+    features_df: pd.DataFrame,
+    model_bundle_path: str = None,
+) -> np.ndarray:
     """
     Loads saved model bundle and predicts normalized [0, 1] anomaly scores.
     """
-    bundle = joblib.load(model_bundle_path)
-    X = _prepare_feature_matrix(features_df, bundle["features"])
-    X_scaled = bundle["scaler"].transform(X)
-    
-    raw = bundle["model"].decision_function(X_scaled)
-    inv = -raw
-    min_s, max_s = bundle["min_score"], bundle["max_score"]
-    norm = np.clip((inv - min_s) / (max_s - min_s + 1e-8), 0.0, 1.0)
-    return norm
+    save_path = model_bundle_path or str(config.paths.models_dir / "isolation_forest.joblib")
+    bundle = joblib.load(save_path)
+    model = bundle["model"]
+    scaler = bundle["scaler"]
+    feature_names = bundle["features"]
+    min_s = bundle["min_score"]
+    max_s = bundle["max_score"]
+
+    X = _prepare_feature_matrix(features_df, feature_names)
+    X_scaled = scaler.transform(X)
+
+    raw_scores = model.decision_function(X_scaled)
+    inv_scores = -raw_scores
+    norm_scores = (inv_scores - min_s) / (max_s - min_s + 1e-8)
+    return np.clip(norm_scores, 0.0, 1.0)

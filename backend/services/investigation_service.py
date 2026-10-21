@@ -40,11 +40,17 @@ def log_audit_action(
     db.add(audit_entry)
 
 
-def create_investigation(db: Session, data: InvestigationCreate) -> InvestigationResponse:
+def create_investigation(
+    db: Session,
+    data: InvestigationCreate,
+    user_id: Optional[UUID] = None,
+) -> InvestigationResponse:
     """Create a new investigation case for a flagged tender and record audit trail."""
     tender = db.query(Tender).filter(Tender.tender_id == data.tender_id).first()
     if not tender:
         raise NotFoundError(f"Tender with ID '{data.tender_id}' not found")
+
+    opened_by_user = user_id or data.opened_by
 
     investigation = Investigation(
         tender_id=data.tender_id,
@@ -52,7 +58,7 @@ def create_investigation(db: Session, data: InvestigationCreate) -> Investigatio
         priority=data.priority.value,
         status=InvestigationStatusEnum.OPEN.value,
         assigned_to=data.assigned_to,
-        opened_by=data.opened_by,
+        opened_by=opened_by_user,
         summary=data.summary,
     )
     db.add(investigation)
@@ -63,7 +69,7 @@ def create_investigation(db: Session, data: InvestigationCreate) -> Investigatio
         db=db,
         action="INVESTIGATION_CREATED",
         entity_id=str(investigation.investigation_id),
-        user_id=data.opened_by,
+        user_id=opened_by_user,
         changes={
             "tender_id": str(data.tender_id),
             "title": data.title,
@@ -165,6 +171,7 @@ def update_investigation(
     db: Session,
     investigation_id: UUID,
     data: InvestigationUpdate,
+    user_id: Optional[UUID] = None,
 ) -> InvestigationResponse:
     """Update investigation details or transition status with audit log recording."""
     inv = db.query(Investigation).filter(Investigation.investigation_id == investigation_id).first()
@@ -202,6 +209,7 @@ def update_investigation(
             db=db,
             action=action,
             entity_id=str(investigation_id),
+            user_id=user_id,
             changes=changes,
         )
 
@@ -213,16 +221,19 @@ def add_note(
     db: Session,
     investigation_id: UUID,
     data: InvestigationNoteCreate,
+    user_id: Optional[UUID] = None,
 ) -> InvestigationNoteResponse:
     """Attach an auditor note to an existing investigation case."""
     inv = db.query(Investigation).filter(Investigation.investigation_id == investigation_id).first()
     if not inv:
         raise NotFoundError(f"Investigation with ID '{investigation_id}' not found")
 
+    author_user_id = user_id or data.author_id
+
     note = InvestigationNote(
         investigation_id=investigation_id,
         note_text=data.note_text,
-        author_id=data.author_id,
+        author_id=author_user_id,
     )
     db.add(note)
     db.flush()
@@ -231,7 +242,7 @@ def add_note(
         db=db,
         action="INVESTIGATION_NOTE_ADDED",
         entity_id=str(investigation_id),
-        user_id=data.author_id,
+        user_id=author_user_id,
         changes={"note_id": str(note.note_id), "snippet": data.note_text[:100]},
     )
 
@@ -244,11 +255,28 @@ def add_evidence(
     db: Session,
     investigation_id: UUID,
     data: EvidenceCreate,
+    user_id: Optional[UUID] = None,
 ) -> EvidenceResponse:
-    """Attach an evidence record to an ongoing investigation case."""
+    """Attach an evidence record to an ongoing investigation case with file constraints."""
+    from backend.core.config import settings
+
     inv = db.query(Investigation).filter(Investigation.investigation_id == investigation_id).first()
     if not inv:
         raise NotFoundError(f"Investigation with ID '{investigation_id}' not found")
+
+    # Security check: validate file size limits
+    if data.file_size_bytes and data.file_size_bytes > settings.MAX_EVIDENCE_FILE_SIZE_BYTES:
+        raise BadRequestError(
+            f"Evidence file size exceeds statutory limit of {settings.MAX_EVIDENCE_FILE_SIZE_BYTES // (1024 * 1024)}MB"
+        )
+
+    # Security check: validate MIME type whitelist
+    if data.mime_type and data.mime_type not in settings.ALLOWED_EVIDENCE_MIME_TYPES:
+        raise BadRequestError(
+            f"MIME type '{data.mime_type}' not permitted. Allowed types: {settings.ALLOWED_EVIDENCE_MIME_TYPES}"
+        )
+
+    uploader_user_id = user_id or data.uploaded_by
 
     evidence = Evidence(
         investigation_id=investigation_id,
@@ -257,7 +285,7 @@ def add_evidence(
         file_size_bytes=data.file_size_bytes,
         mime_type=data.mime_type,
         description=data.description,
-        uploaded_by=data.uploaded_by,
+        uploaded_by=uploader_user_id,
     )
     db.add(evidence)
     db.flush()
@@ -266,7 +294,7 @@ def add_evidence(
         db=db,
         action="INVESTIGATION_EVIDENCE_ATTACHED",
         entity_id=str(investigation_id),
-        user_id=data.uploaded_by,
+        user_id=uploader_user_id,
         changes={"evidence_id": str(evidence.evidence_id), "file_name": data.file_name},
     )
 

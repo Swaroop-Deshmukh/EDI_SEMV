@@ -2,6 +2,8 @@
 
 from fastapi import APIRouter
 
+from backend.routers.v1.audit import router as audit_router
+from backend.routers.v1.auth import router as auth_router
 from backend.routers.v1.buyers import router as buyers_router
 from backend.routers.v1.health import router as health_router
 from backend.routers.v1.investigations import router as investigations_router
@@ -11,6 +13,8 @@ from backend.routers.v1.tenders import router as tenders_router
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(health_router)
+api_v1_router.include_router(auth_router)
+api_v1_router.include_router(audit_router)
 api_v1_router.include_router(tenders_router)
 api_v1_router.include_router(buyers_router)
 api_v1_router.include_router(stats_router)

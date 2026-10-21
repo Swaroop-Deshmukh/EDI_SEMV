@@ -267,3 +267,34 @@ export interface TendersFilterParams {
   page?: number;
   page_size?: number;
 }
+
+export interface UserProfileResponse {
+  user_id?: string | null;
+  email: string;
+  full_name: string;
+  role: string;
+  department?: string | null;
+  permissions: string[];
+}
+
+export interface TokenResponse {
+  access_token: string;
+  token_type: string;
+  expires_in_seconds: number;
+  user: UserProfileResponse;
+}
+
+export interface AuditLogItem {
+  log_id: string;
+  user_id?: string | null;
+  user_email?: string | null;
+  user_name?: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  changes?: Record<string, any> | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  created_at: string;
+}
+

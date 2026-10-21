@@ -21,6 +21,7 @@ import {
   InvestigationPriority,
   TenderScoreRequest,
   TenderScoreResponse,
+  AuditLogItem,
 } from './types';
 
 // Query Keys
@@ -34,6 +35,7 @@ export const queryKeys = {
   statsOverview: ['stats', 'overview'] as const,
   investigations: (params?: { page?: number; page_size?: number; status?: InvestigationStatus; priority?: InvestigationPriority; tender_id?: string }) => ['investigations', params] as const,
   investigation: (id: string) => ['investigation', id] as const,
+  auditLogs: (params?: Record<string, any>) => ['audit-log', params] as const,
 };
 
 // --- Tenders Hooks ---
@@ -161,3 +163,17 @@ export function useScoreTender() {
     mutationFn: (data: TenderScoreRequest) => apiClient.scoreTender(data),
   });
 }
+
+export function useAuditLogs(
+  params: { page?: number; page_size?: number; user_id?: string; action?: string; entity_type?: string; entity_id?: string } = {},
+  options?: Partial<UseQueryOptions<PaginatedResponse<AuditLogItem>, Error>>
+) {
+  return useQuery({
+    queryKey: queryKeys.auditLogs(params),
+    queryFn: () => apiClient.getAuditLogs(params),
+    placeholderData: (previousData) => previousData,
+    staleTime: 10000,
+    ...options,
+  });
+}
+

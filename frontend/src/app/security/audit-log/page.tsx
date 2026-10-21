@@ -2,13 +2,29 @@
 
 import React from 'react';
 import { History, Shield, CheckCircle2, Loader2 } from 'lucide-react';
-import { useInvestigations } from '@/api/hooks';
+import { useInvestigations, useAuditLogs } from '@/api/hooks';
 
 export default function AuditLogPage() {
-  const { data: invData, isLoading } = useInvestigations({ page_size: 50 });
+  const { data: auditLogData, isLoading: isAuditLoading } = useAuditLogs({ page_size: 50 });
+  const { data: invData, isLoading: isInvLoading } = useInvestigations({ page_size: 50 });
 
-  // Derive audit stream from real investigations
+  const isLoading = isAuditLoading && isInvLoading;
+
+  // Derive audit stream from real audit logs or investigations
   const auditEntries = React.useMemo(() => {
+    if (auditLogData?.items && auditLogData.items.length > 0) {
+      return auditLogData.items.map((log) => ({
+        id: `LOG-${log.log_id.substring(0, 8)}`,
+        timestamp: new Date(log.created_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }),
+        userName: log.user_name || log.user_email || 'System Process',
+        userRole: log.user_email?.includes('admin') ? 'Administrator' : log.user_email?.includes('senior') ? 'Senior Auditor' : 'Auditor',
+        action: log.action,
+        resourceId: `${log.entity_type.toUpperCase()}-${log.entity_id.substring(0, 8)}`,
+        details: log.changes ? JSON.stringify(log.changes) : `Action ${log.action} recorded on ${log.entity_type}`,
+        status: 'COMMITTED',
+      }));
+    }
+
     if (!invData?.items) return [];
     const entries: {
       id: string;
@@ -61,7 +77,7 @@ export default function AuditLogPage() {
     }
 
     return entries;
-  }, [invData]);
+  }, [auditLogData, invData]);
 
   return (
     <div className="space-y-5">

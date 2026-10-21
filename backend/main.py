@@ -17,7 +17,11 @@ from backend.core.errors import (
     validation_exception_handler,
 )
 from backend.core.logging import get_logger, setup_logging
-from backend.core.middleware import InMemoryRateLimitMiddleware, RequestContextMiddleware
+from backend.core.middleware import (
+    InMemoryRateLimitMiddleware,
+    RequestContextMiddleware,
+    SecurityHeadersMiddleware,
+)
 from backend.routers.v1 import api_v1_router
 from backend.routers.v1.health import router as root_health_router
 
@@ -64,6 +68,8 @@ def create_app() -> FastAPI:
     app.add_exception_handler(Exception, generic_exception_handler)
 
     # 2. Middlewares (Executed in reverse order of addition)
+    # Security Headers (OWASP)
+    app.add_middleware(SecurityHeadersMiddleware)
     # Rate Limiting
     app.add_middleware(
         InMemoryRateLimitMiddleware,

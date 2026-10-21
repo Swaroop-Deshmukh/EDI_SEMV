@@ -15,15 +15,46 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app
-from backend.db.session import SessionLocal
+from backend.db.session import SessionLocal, get_engine_url
 from backend.db.models import AuditLog, Tender, Buyer
+import psycopg2
 
 client = TestClient(app)
+
+
+def is_postgres_available(url: str) -> bool:
+    try:
+        conn = psycopg2.connect(url, connect_timeout=2)
+        conn.close()
+        return True
+    except Exception:
+        return False
+
+
+DB_AVAILABLE = is_postgres_available(get_engine_url())
+
+
+@pytest.fixture(scope="module")
+def auditor_headers():
+    res = client.post("/api/v1/auth/login", json={"email": "auditor@assam.gov.in", "password": "Auditor@2026"})
+    assert res.status_code == 200
+    token = res.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture(scope="module")
+def senior_headers():
+    res = client.post("/api/v1/auth/login", json={"email": "senior.auditor@assam.gov.in", "password": "Auditor@2026"})
+    assert res.status_code == 200
+    token = res.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture(scope="module")
 def sample_tender_id():
     """Fetch an existing tender ID from the database for testing."""
+    if not DB_AVAILABLE:
+        pytest.skip("PostgreSQL database is offline")
     db = SessionLocal()
     tender = db.query(Tender).first()
     assert tender is not None, "Database has no tenders"
@@ -35,6 +66,8 @@ def sample_tender_id():
 @pytest.fixture(scope="module")
 def sample_buyer_id():
     """Fetch an existing buyer ID from the database for testing."""
+    if not DB_AVAILABLE:
+        pytest.skip("PostgreSQL database is offline")
     db = SessionLocal()
     buyer = db.query(Buyer).first()
     assert buyer is not None, "Database has no buyers"
@@ -58,6 +91,7 @@ def test_health_probe():
     assert "x-process-time" in res.headers
 
 
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_readiness_probe():
     res = client.get("/ready")
     assert res.status_code == 200
@@ -66,6 +100,7 @@ def test_readiness_probe():
     assert data["database"] == "connected"
 
 
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_api_v1_health_routes():
     res1 = client.get("/api/v1/health")
     assert res1.status_code == 200
@@ -77,6 +112,7 @@ def test_api_v1_health_routes():
 # 2. Tenders List, Filters, Sorting & Pagination
 # ==============================================================================
 
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_tenders_default_list():
     res = client.get("/api/v1/tenders")
     assert res.status_code == 200
@@ -88,6 +124,7 @@ def test_tenders_default_list():
     assert data["total_pages"] == 1712
 
 
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_tenders_pagination_edges():
     # Page size 5
     res = client.get("/api/v1/tenders?page=2&page_size=5")
@@ -104,6 +141,7 @@ def test_tenders_pagination_edges():
     assert data_empty["total"] == 34232
 
 
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_tenders_filter_category():
     res = client.get("/api/v1/tenders?category=Works&page_size=10")
     assert res.status_code == 200
@@ -113,6 +151,7 @@ def test_tenders_filter_category():
         assert item["category"] == "Works"
 
 
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_tenders_filter_risk_band():
     res = client.get("/api/v1/tenders?risk_band=High&page_size=10")
     assert res.status_code == 200
@@ -123,6 +162,7 @@ def test_tenders_filter_risk_band():
         assert item["risk_score"] is not None
 
 
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_tenders_filter_value_range():
     res = client.get("/api/v1/tenders?min_value=50000000.0&max_value=100000000.0&page_size=10")
     assert res.status_code == 200
@@ -131,6 +171,7 @@ def test_tenders_filter_value_range():
         assert 50000000.0 <= item["estimated_value"] <= 100000000.0
 
 
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_tenders_full_text_search():
     res = client.get("/api/v1/tenders?search=Bridge&page_size=10")
     assert res.status_code == 200
@@ -139,6 +180,7 @@ def test_tenders_full_text_search():
     assert len(data["items"]) > 0
 
 
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_tenders_sorting():
     # Descending by risk score
     res_desc = client.get("/api/v1/tenders?sort_by=risk_score&sort_order=desc&page_size=5")
@@ -152,6 +194,7 @@ def test_tenders_sorting():
 # 3. Tender Detail & Error Handling
 # ==============================================================================
 
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_tender_detail_valid(sample_tender_id):
     res = client.get(f"/api/v1/tenders/{sample_tender_id}")
     assert res.status_code == 200
@@ -163,6 +206,7 @@ def test_tender_detail_valid(sample_tender_id):
     assert "milestones" in data
 
 
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_tender_detail_not_found():
     non_existent_id = uuid4()
     res = client.get(f"/api/v1/tenders/{non_existent_id}")
@@ -185,8 +229,9 @@ def test_tender_detail_invalid_uuid():
 # 4. Buyers Endpoints & Risk Aggregations
 # ==============================================================================
 
-def test_buyers_list_and_stats():
-    res = client.get("/api/v1/buyers?page=1&page_size=10")
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
+def test_buyers_list_and_stats(auditor_headers):
+    res = client.get("/api/v1/buyers?page=1&page_size=10", headers=auditor_headers)
     assert res.status_code == 200
     data = res.json()
     assert data["total"] == 101
@@ -197,16 +242,18 @@ def test_buyers_list_and_stats():
     assert first["stats"]["total_estimated_value"] >= 0
 
 
-def test_buyers_search():
-    res = client.get("/api/v1/buyers?search=Tourism")
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
+def test_buyers_search(auditor_headers):
+    res = client.get("/api/v1/buyers?search=Tourism", headers=auditor_headers)
     assert res.status_code == 200
     data = res.json()
     assert data["total"] >= 1
     assert "Tourism" in data["items"][0]["buyer_name"]
 
 
-def test_buyer_detail_valid(sample_buyer_id):
-    res = client.get(f"/api/v1/buyers/{sample_buyer_id}")
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
+def test_buyer_detail_valid(sample_buyer_id, auditor_headers):
+    res = client.get(f"/api/v1/buyers/{sample_buyer_id}", headers=auditor_headers)
     assert res.status_code == 200
     data = res.json()
     assert data["buyer_id"] == sample_buyer_id
@@ -214,8 +261,9 @@ def test_buyer_detail_valid(sample_buyer_id):
     assert "stage_distribution" in data
 
 
-def test_buyer_detail_not_found():
-    res = client.get(f"/api/v1/buyers/{uuid4()}")
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
+def test_buyer_detail_not_found(auditor_headers):
+    res = client.get(f"/api/v1/buyers/{uuid4()}", headers=auditor_headers)
     assert res.status_code == 404
     assert res.json()["error"]["code"] == "NOT_FOUND"
 
@@ -224,8 +272,9 @@ def test_buyer_detail_not_found():
 # 5. Stats Overview & KPIs
 # ==============================================================================
 
-def test_stats_overview():
-    res = client.get("/api/v1/stats/overview")
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
+def test_stats_overview(auditor_headers):
+    res = client.get("/api/v1/stats/overview", headers=auditor_headers)
     assert res.status_code == 200
     data = res.json()
     kpis = data["kpis"]
@@ -249,7 +298,8 @@ def test_stats_overview():
 # 6. Investigation Workflows & Audit Log Logging
 # ==============================================================================
 
-def test_investigation_lifecycle_and_audit(sample_tender_id):
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
+def test_investigation_lifecycle_and_audit(sample_tender_id, auditor_headers, senior_headers):
     # 1. Create investigation
     create_payload = {
         "tender_id": sample_tender_id,
@@ -257,7 +307,7 @@ def test_investigation_lifecycle_and_audit(sample_tender_id):
         "priority": "High",
         "summary": "Flagged by forensic rules for single-bidder and compressed window.",
     }
-    res_create = client.post("/api/v1/investigations", json=create_payload)
+    res_create = client.post("/api/v1/investigations", json=create_payload, headers=auditor_headers)
     assert res_create.status_code == 201
     case = res_create.json()
     inv_id = case["investigation_id"]
@@ -268,7 +318,7 @@ def test_investigation_lifecycle_and_audit(sample_tender_id):
     note_payload = {
         "note_text": "Auditor conducted initial verification of supplier submission logs.",
     }
-    res_note = client.post(f"/api/v1/investigations/{inv_id}/notes", json=note_payload)
+    res_note = client.post(f"/api/v1/investigations/{inv_id}/notes", json=note_payload, headers=auditor_headers)
     assert res_note.status_code == 201
     assert res_note.json()["note_text"] == note_payload["note_text"]
 
@@ -280,21 +330,21 @@ def test_investigation_lifecycle_and_audit(sample_tender_id):
         "mime_type": "application/pdf",
         "description": "Signed minutes from the technical evaluation committee.",
     }
-    res_ev = client.post(f"/api/v1/investigations/{inv_id}/evidence", json=ev_payload)
+    res_ev = client.post(f"/api/v1/investigations/{inv_id}/evidence", json=ev_payload, headers=auditor_headers)
     assert res_ev.status_code == 201
     assert res_ev.json()["file_name"] == ev_payload["file_name"]
 
-    # 4. Status update
+    # 4. Status update (escalation requires Senior Auditor)
     update_payload = {
         "status": "Escalated",
         "summary": "Escalated to internal vigilance committee for further forensic examination.",
     }
-    res_up = client.patch(f"/api/v1/investigations/{inv_id}", json=update_payload)
+    res_up = client.patch(f"/api/v1/investigations/{inv_id}", json=update_payload, headers=senior_headers)
     assert res_up.status_code == 200
     assert res_up.json()["status"] == "Escalated"
 
     # 5. Read back detail
-    res_get = client.get(f"/api/v1/investigations/{inv_id}")
+    res_get = client.get(f"/api/v1/investigations/{inv_id}", headers=auditor_headers)
     assert res_get.status_code == 200
     detail = res_get.json()
     assert len(detail["notes"]) >= 1
@@ -316,13 +366,14 @@ def test_investigation_lifecycle_and_audit(sample_tender_id):
     db.close()
 
 
-def test_investigation_create_invalid_tender():
+@pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
+def test_investigation_create_invalid_tender(auditor_headers):
     payload = {
         "tender_id": str(uuid4()),
         "title": "Invalid Tender Case",
         "priority": "Low",
     }
-    res = client.post("/api/v1/investigations", json=payload)
+    res = client.post("/api/v1/investigations", json=payload, headers=auditor_headers)
     assert res.status_code == 404
     assert res.json()["error"]["code"] == "NOT_FOUND"
 
@@ -331,7 +382,7 @@ def test_investigation_create_invalid_tender():
 # 7. Single Tender Real-time Scoring Service
 # ==============================================================================
 
-def test_scoring_high_risk_notice():
+def test_scoring_high_risk_notice(senior_headers):
     payload = {
         "title": "High Value Critical Infrastructure Works",
         "category": "Works",
@@ -343,7 +394,7 @@ def test_scoring_high_risk_notice():
         "date_inversion_flag": 0,
         "is_published_weekend": 1,
     }
-    res = client.post("/api/v1/scoring/score", json=payload)
+    res = client.post("/api/v1/scoring/score", json=payload, headers=senior_headers)
     assert res.status_code == 200
     score_data = res.json()
     assert score_data["risk_score"] >= 55.0  # High or Critical
@@ -354,7 +405,7 @@ def test_scoring_high_risk_notice():
     assert "Primary model risk indicators" in score_data["audit_explanation"]
 
 
-def test_scoring_low_risk_notice():
+def test_scoring_low_risk_notice(senior_headers):
     payload = {
         "title": "Routine Consumables Procurement",
         "category": "Goods",
@@ -366,7 +417,7 @@ def test_scoring_low_risk_notice():
         "date_inversion_flag": 0,
         "is_published_weekend": 0,
     }
-    res = client.post("/api/v1/scoring/score", json=payload)
+    res = client.post("/api/v1/scoring/score", json=payload, headers=senior_headers)
     assert res.status_code == 200
     score_data = res.json()
     assert score_data["risk_score"] < 30.0

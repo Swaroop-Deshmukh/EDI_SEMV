@@ -22,6 +22,9 @@ import {
   TendersFilterParams,
   InvestigationStatus,
   InvestigationPriority,
+  UserProfileResponse,
+  TokenResponse,
+  AuditLogItem,
 } from './types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
@@ -46,6 +49,13 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const url = `${API_BASE_URL}${endpoint}`;
   const headers = new Headers(options.headers || {});
   headers.set('Content-Type', 'application/json');
+
+  if (typeof window !== 'undefined' && !headers.has('Authorization')) {
+    const token = localStorage.getItem('gov_auditor_token');
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+  }
 
   let response: Response;
   try {
@@ -175,4 +185,21 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+
+  // Authentication & Session
+  login: (email: string, password: string = 'Auditor@2026', requested_role?: string) =>
+    request<TokenResponse>('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, requested_role }),
+    }),
+
+  getMe: () =>
+    request<UserProfileResponse>('/api/v1/auth/me'),
+
+  getRoles: () =>
+    request<Array<{ role: string; description: string; permissions: string[] }>>('/api/v1/auth/roles'),
+
+  // Security Audit Log
+  getAuditLogs: (params: { page?: number; page_size?: number; user_id?: string; action?: string; entity_type?: string; entity_id?: string } = {}) =>
+    request<PaginatedResponse<AuditLogItem>>(`/api/v1/audit-log${buildQuery(params)}`),
 };

@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, UserRole, SYSTEM_USERS, DEFAULT_USER } from '@/types';
+import { apiClient } from '@/api/client';
 
 interface AuthContextType {
   currentUser: User;
@@ -35,12 +36,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  const syncBackendToken = async (email: string, role?: string) => {
+    try {
+      const res = await apiClient.login(email, 'Auditor@2026', role);
+      if (res?.access_token) {
+        localStorage.setItem('gov_auditor_token', res.access_token);
+      }
+    } catch {
+      // Backend may be offline in dev/test; fallback to client state
+    }
+  };
+
   const switchRole = (role: UserRole) => {
     const match = SYSTEM_USERS.find(u => u.role === role);
     if (match) {
       setCurrentUser(match);
       localStorage.setItem('gov_auditor_role', role);
       localStorage.setItem('gov_auditor_user_id', match.id);
+      syncBackendToken(match.email, match.role);
     }
   };
 
@@ -65,6 +78,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('gov_auditor_auth', 'true');
     localStorage.setItem('gov_auditor_role', match.role);
     localStorage.setItem('gov_auditor_user_id', match.id);
+    syncBackendToken(match.email, match.role);
     return true;
   };
 
@@ -73,6 +87,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('gov_auditor_auth');
     localStorage.removeItem('gov_auditor_role');
     localStorage.removeItem('gov_auditor_user_id');
+    localStorage.removeItem('gov_auditor_token');
   };
 
   return (

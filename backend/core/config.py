@@ -29,6 +29,25 @@ class Settings(BaseSettings):
     RATE_LIMIT_PER_MINUTE: int = 300
     RATE_LIMIT_ENABLED: bool = True
 
+    # Security & Authentication (OIDC / JWT)
+    AUTH_PROVIDER: str = "local_jwt"  # "local_jwt" or "keycloak_oidc"
+    JWT_SECRET_KEY: str = "assam-procurement-auditor-secret-key-phase7"
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
+    OIDC_ISSUER: str = "https://sso.assam.gov.in/auth/realms/procurement"
+    OIDC_AUDIENCE: str = "procurement-auditor-api"
+    OIDC_JWKS_URI: str = "https://sso.assam.gov.in/auth/realms/procurement/protocol/openid-connect/certs"
+
+    # Evidence File Upload Security Constraints
+    MAX_EVIDENCE_FILE_SIZE_BYTES: int = 10 * 1024 * 1024  # 10MB limit
+    ALLOWED_EVIDENCE_MIME_TYPES: List[str] = [
+        "application/pdf",
+        "image/png",
+        "image/jpeg",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "text/csv",
+    ]
+
     # Machine Learning Artifacts
     MODEL_PATH: str = "models/isolation_forest.joblib"
     MODEL_META_PATH: str = "models/isolation_forest_meta.json"

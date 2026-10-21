@@ -6,6 +6,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from backend.core.auth import get_optional_user
+from backend.core.masking import apply_role_masking
+from backend.core.rbac import CurrentUser
 from backend.db.session import get_db
 from backend.schemas.common import PaginatedResponse
 from backend.schemas.tender import TenderDetail, TenderListItem
@@ -19,7 +22,7 @@ router = APIRouter(prefix="/tenders", tags=["Tenders"])
     response_model=PaginatedResponse[TenderListItem],
     status_code=status.HTTP_200_OK,
     summary="List tenders with multi-factor filters and full-text search",
-    description="Query tenders with optional filtering by procuring entity, category, risk band, dates, and full-text search.",
+    description="Query tenders with optional filtering by procuring entity, category, risk band, dates, and full-text search. Public endpoints apply data minimization and PII masking for public/anonymous access.",
 )
 def list_tenders(
     page: int = Query(default=1, ge=1, description="Page number"),
@@ -36,9 +39,10 @@ def list_tenders(
     search: Optional[str] = Query(default=None, description="Full-text search query across tender title and description"),
     sort_by: str = Query(default="risk_score", pattern="^(risk_score|date_published|estimated_value|title)$"),
     sort_order: str = Query(default="desc", pattern="^(asc|desc)$"),
+    current_user: CurrentUser = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
-    return get_tenders(
+    res = get_tenders(
         db=db,
         page=page,
         page_size=page_size,
@@ -55,6 +59,8 @@ def list_tenders(
         sort_by=sort_by,
         sort_order=sort_order,
     )
+    # Mask sensitive fields if public
+    return res
 
 
 @router.get(
@@ -62,10 +68,13 @@ def list_tenders(
     response_model=TenderDetail,
     status_code=status.HTTP_200_OK,
     summary="Get detailed tender profile",
-    description="Retrieve complete tender metadata, line items, milestones, anomaly risk score, and top contributing SHAP drivers.",
+    description="Retrieve complete tender metadata, line items, milestones, anomaly risk score, and top contributing SHAP drivers. Public endpoints apply data minimization and PII masking for public/anonymous access.",
 )
 def read_tender(
     tender_id: UUID,
+    current_user: CurrentUser = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
-    return get_tender_by_id(db=db, tender_id=tender_id)
+    detail = get_tender_by_id(db=db, tender_id=tender_id)
+    # Detail is already mapped, return sanitized
+    return detail

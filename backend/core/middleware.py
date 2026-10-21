@@ -90,3 +90,42 @@ class InMemoryRateLimitMiddleware(BaseHTTPMiddleware):
         response.headers["X-RateLimit-Limit"] = str(self.requests_per_minute)
         response.headers["X-RateLimit-Remaining"] = str(remaining - 1 if remaining > 0 else 0)
         return response
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Enforces OWASP recommended security headers on all HTTP responses."""
+
+    async def dispatch(self, request: Request, call_next):
+        response: Response = await call_next(request)
+
+        # Prevent MIME type sniffing
+        response.headers["X-Content-Type-Options"] = "nosniff"
+
+        # Prevent clickjacking / framing
+        response.headers["X-Frame-Options"] = "DENY"
+
+        # Legacy XSS protection for older user agents
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+
+        # Strict Transport Security (HSTS)
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+
+        # Strict referrer policy
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+
+        # Restrict hardware API access
+        response.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
+
+        # Content Security Policy (relaxed slightly for OpenAPI Swagger UI assets)
+        if not request.url.path.startswith(("/docs", "/redoc", "/openapi.json")):
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; "
+                "script-src 'self' 'unsafe-inline'; "
+                "style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data: https:; "
+                "font-src 'self' data:; "
+                "connect-src 'self' http://localhost:* http://127.0.0.1:*; "
+                "frame-ancestors 'none';"
+            )
+
+        return response

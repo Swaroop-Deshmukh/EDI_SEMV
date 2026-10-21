@@ -1,0 +1,2974 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AI Public Procurement Auditor API",
+    "description": "Forensic anomaly detection, calibrated risk scoring, and investigation workflow API for Indian public procurement tenders (Assam OCDS).",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Liveness check",
+        "description": "Returns service liveness status and version.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Readiness check",
+        "description": "Validates database connectivity and service readiness.",
+        "operationId": "readiness_check_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Liveness check",
+        "description": "Returns service liveness status and version.",
+        "operationId": "health_check_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ready": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Readiness check",
+        "description": "Validates database connectivity and service readiness.",
+        "operationId": "readiness_check_api_v1_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenders": {
+      "get": {
+        "tags": [
+          "Tenders"
+        ],
+        "summary": "List tenders with multi-factor filters and full-text search",
+        "description": "Query tenders with optional filtering by procuring entity, category, risk band, dates, and full-text search.",
+        "operationId": "list_tenders_api_v1_tenders_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Page number",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number"
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 20,
+              "title": "Page Size"
+            },
+            "description": "Items per page"
+          },
+          {
+            "name": "buyer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Buyer name filter (partial match)",
+              "title": "Buyer"
+            },
+            "description": "Buyer name filter (partial match)"
+          },
+          {
+            "name": "buyer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact buyer UUID filter",
+              "title": "Buyer Id"
+            },
+            "description": "Exact buyer UUID filter"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Procurement category (Goods, Services, Works)",
+              "title": "Category"
+            },
+            "description": "Procurement category (Goods, Services, Works)"
+          },
+          {
+            "name": "risk_band",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Calibrated risk band (Low, Medium, High, Critical)",
+              "title": "Risk Band"
+            },
+            "description": "Calibrated risk band (Low, Medium, High, Critical)"
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Procurement lifecycle stage",
+              "title": "Stage"
+            },
+            "description": "Procurement lifecycle stage"
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Published date >= date_from",
+              "title": "Date From"
+            },
+            "description": "Published date >= date_from"
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Published date <= date_to",
+              "title": "Date To"
+            },
+            "description": "Published date <= date_to"
+          },
+          {
+            "name": "min_value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Minimum estimated value (INR)",
+              "title": "Min Value"
+            },
+            "description": "Minimum estimated value (INR)"
+          },
+          {
+            "name": "max_value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Maximum estimated value (INR)",
+              "title": "Max Value"
+            },
+            "description": "Maximum estimated value (INR)"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Full-text search query across tender title and description",
+              "title": "Search"
+            },
+            "description": "Full-text search query across tender title and description"
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(risk_score|date_published|estimated_value|title)$",
+              "default": "risk_score",
+              "title": "Sort By"
+            }
+          },
+          {
+            "name": "sort_order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(asc|desc)$",
+              "default": "desc",
+              "title": "Sort Order"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_TenderListItem_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenders/{tender_id}": {
+      "get": {
+        "tags": [
+          "Tenders"
+        ],
+        "summary": "Get detailed tender profile",
+        "description": "Retrieve complete tender metadata, line items, milestones, anomaly risk score, and top contributing SHAP drivers.",
+        "operationId": "read_tender_api_v1_tenders__tender_id__get",
+        "parameters": [
+          {
+            "name": "tender_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Tender Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenderDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/buyers": {
+      "get": {
+        "tags": [
+          "Buyers"
+        ],
+        "summary": "List procuring entities with aggregate risk statistics",
+        "description": "Retrieve paginated procuring entities sorted by total tender volume, tender count, or mean risk score.",
+        "operationId": "list_buyers_api_v1_buyers_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Page number",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number"
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 20,
+              "title": "Page Size"
+            },
+            "description": "Items per page"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fuzzy/prefix search on buyer name",
+              "title": "Search"
+            },
+            "description": "Fuzzy/prefix search on buyer name"
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(total_tenders|total_value|avg_risk_score|buyer_name)$",
+              "default": "total_tenders",
+              "title": "Sort By"
+            }
+          },
+          {
+            "name": "sort_order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(asc|desc)$",
+              "default": "desc",
+              "title": "Sort Order"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_BuyerListItem_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/buyers/{buyer_id}": {
+      "get": {
+        "tags": [
+          "Buyers"
+        ],
+        "summary": "Get procuring entity profile and risk distribution",
+        "description": "Retrieve buyer details, total portfolio value, mean risk score, and breakdowns by risk band and stage.",
+        "operationId": "read_buyer_api_v1_buyers__buyer_id__get",
+        "parameters": [
+          {
+            "name": "buyer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Buyer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuyerDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stats/overview": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "Get portfolio overview KPIs and risk distributions",
+        "description": "Retrieve high-level procurement KPIs, total volume, risk band distribution percentages, and fiscal year trends.",
+        "operationId": "read_overview_stats_api_v1_stats_overview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsOverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/investigations": {
+      "post": {
+        "tags": [
+          "Investigations"
+        ],
+        "summary": "Create a new investigation case",
+        "description": "Initialize an investigation for a flagged tender notice. Action is recorded in the immutable audit log.",
+        "operationId": "create_case_api_v1_investigations_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvestigationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Investigations"
+        ],
+        "summary": "List investigation cases",
+        "description": "Retrieve paginated investigation cases with optional filtering by status, priority, or tender ID.",
+        "operationId": "list_cases_api_v1_investigations_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Page number",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number"
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 20,
+              "title": "Page Size"
+            },
+            "description": "Items per page"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by status (Open, In Review, Escalated, Closed, etc.)",
+              "title": "Status"
+            },
+            "description": "Filter by status (Open, In Review, Escalated, Closed, etc.)"
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by priority (Low, Medium, High, Urgent)",
+              "title": "Priority"
+            },
+            "description": "Filter by priority (Low, Medium, High, Urgent)"
+          },
+          {
+            "name": "tender_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by tender UUID",
+              "title": "Tender Id"
+            },
+            "description": "Filter by tender UUID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_InvestigationResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/investigations/{investigation_id}": {
+      "get": {
+        "tags": [
+          "Investigations"
+        ],
+        "summary": "Get investigation case details",
+        "description": "Retrieve investigation details, assigned auditor, historical notes, and attached evidence records.",
+        "operationId": "read_case_api_v1_investigations__investigation_id__get",
+        "parameters": [
+          {
+            "name": "investigation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Investigation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Investigations"
+        ],
+        "summary": "Update investigation status or findings",
+        "description": "Transition investigation status (Open -> Under Review -> Escalated -> Closed). Action is logged to the immutable audit log.",
+        "operationId": "update_case_api_v1_investigations__investigation_id__patch",
+        "parameters": [
+          {
+            "name": "investigation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Investigation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvestigationUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/investigations/{investigation_id}/notes": {
+      "post": {
+        "tags": [
+          "Investigations"
+        ],
+        "summary": "Add note to investigation case",
+        "description": "Attach an auditor observation or interview finding to an investigation case. Action is logged to the audit log.",
+        "operationId": "add_case_note_api_v1_investigations__investigation_id__notes_post",
+        "parameters": [
+          {
+            "name": "investigation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Investigation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvestigationNoteCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationNoteResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/investigations/{investigation_id}/evidence": {
+      "post": {
+        "tags": [
+          "Investigations"
+        ],
+        "summary": "Attach evidence metadata to investigation case",
+        "description": "Record supporting document or forensic evidence metadata for an investigation. Action is logged to the audit log.",
+        "operationId": "add_case_evidence_api_v1_investigations__investigation_id__evidence_post",
+        "parameters": [
+          {
+            "name": "investigation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Investigation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scoring/score": {
+      "post": {
+        "tags": [
+          "Scoring"
+        ],
+        "summary": "Score a single new tender notice",
+        "description": "Evaluate a tender against the trained Isolation Forest model and composite rules engine. Returns composite risk score, calibrated risk band, plain-language audit explanation, and top 3 SHAP drivers.",
+        "operationId": "score_tender_api_v1_scoring_score_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenderScoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenderScoreResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BuyerDetail": {
+        "properties": {
+          "buyer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Buyer Id"
+          },
+          "buyer_name": {
+            "type": "string",
+            "title": "Buyer Name"
+          },
+          "department_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Code"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country",
+            "default": "India"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/BuyerStats"
+          },
+          "risk_distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Risk Distribution",
+            "description": "Counts of tenders per calibrated risk band (Low, Medium, High, Critical)"
+          },
+          "stage_distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Stage Distribution",
+            "description": "Counts of tenders per procurement lifecycle stage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "buyer_id",
+          "buyer_name",
+          "stats"
+        ],
+        "title": "BuyerDetail"
+      },
+      "BuyerListItem": {
+        "properties": {
+          "buyer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Buyer Id"
+          },
+          "buyer_name": {
+            "type": "string",
+            "title": "Buyer Name"
+          },
+          "department_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Code"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country",
+            "default": "India"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/BuyerStats"
+          }
+        },
+        "type": "object",
+        "required": [
+          "buyer_id",
+          "buyer_name",
+          "stats"
+        ],
+        "title": "BuyerListItem"
+      },
+      "BuyerStats": {
+        "properties": {
+          "total_tenders": {
+            "type": "integer",
+            "title": "Total Tenders",
+            "description": "Total tenders published by this buyer",
+            "default": 0
+          },
+          "total_estimated_value": {
+            "type": "number",
+            "title": "Total Estimated Value",
+            "description": "Cumulative tender value in INR",
+            "default": 0.0
+          },
+          "avg_risk_score": {
+            "type": "number",
+            "title": "Avg Risk Score",
+            "description": "Average composite risk score (0-100 scale)",
+            "default": 0.0
+          },
+          "high_risk_tenders": {
+            "type": "integer",
+            "title": "High Risk Tenders",
+            "description": "Number of High and Critical risk band tenders",
+            "default": 0
+          },
+          "critical_risk_tenders": {
+            "type": "integer",
+            "title": "Critical Risk Tenders",
+            "description": "Number of Critical risk band tenders",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "BuyerStats"
+      },
+      "EvidenceCreate": {
+        "properties": {
+          "file_name": {
+            "type": "string",
+            "title": "File Name",
+            "example": "prebid_minutes_extracted.pdf"
+          },
+          "file_path": {
+            "type": "string",
+            "title": "File Path",
+            "example": "/uploads/evidence/prebid_minutes.pdf"
+          },
+          "file_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Size Bytes",
+            "example": 245000
+          },
+          "mime_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime Type",
+            "default": "application/pdf",
+            "example": "application/pdf"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "example": "Extracted minutes of the pre-bid meeting"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_name",
+          "file_path"
+        ],
+        "title": "EvidenceCreate"
+      },
+      "EvidenceResponse": {
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Evidence Id"
+          },
+          "investigation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Investigation Id"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "file_path": {
+            "type": "string",
+            "title": "File Path"
+          },
+          "file_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Size Bytes"
+          },
+          "mime_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime Type"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evidence_id",
+          "investigation_id",
+          "file_name",
+          "file_path",
+          "created_at"
+        ],
+        "title": "EvidenceResponse"
+      },
+      "FeatureDriverExplanation": {
+        "properties": {
+          "feature": {
+            "type": "string",
+            "title": "Feature",
+            "example": "submission_window_days_imputed"
+          },
+          "feature_name": {
+            "type": "string",
+            "title": "Feature Name",
+            "example": "Bidding Window Duration (Imputed)"
+          },
+          "direction": {
+            "type": "string",
+            "title": "Direction",
+            "example": "increases_anomaly_risk"
+          },
+          "magnitude": {
+            "type": "number",
+            "title": "Magnitude",
+            "example": 0.2882
+          },
+          "rank": {
+            "type": "integer",
+            "title": "Rank",
+            "example": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "feature",
+          "feature_name",
+          "direction",
+          "magnitude",
+          "rank"
+        ],
+        "title": "FeatureDriverExplanation"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "example": "healthy"
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "database": {
+            "type": "string",
+            "title": "Database",
+            "example": "connected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "timestamp",
+          "version",
+          "database"
+        ],
+        "title": "HealthResponse"
+      },
+      "InvestigationCreate": {
+        "properties": {
+          "tender_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tender Id",
+            "description": "UUID of tender to investigate"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Title",
+            "example": "Review of compressed submission window and single bidder pattern"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/InvestigationPriorityEnum",
+            "default": "Medium"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary",
+            "example": "Automated risk score 72.5 flagged for compressed 2-day submission window."
+          },
+          "assigned_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned To"
+          },
+          "opened_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tender_id",
+          "title"
+        ],
+        "title": "InvestigationCreate"
+      },
+      "InvestigationNoteCreate": {
+        "properties": {
+          "note_text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Note Text",
+            "example": "Initiated secondary review of submission timestamp."
+          },
+          "author_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "note_text"
+        ],
+        "title": "InvestigationNoteCreate"
+      },
+      "InvestigationNoteResponse": {
+        "properties": {
+          "note_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Note Id"
+          },
+          "investigation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Investigation Id"
+          },
+          "author_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "note_text": {
+            "type": "string",
+            "title": "Note Text"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "note_id",
+          "investigation_id",
+          "note_text",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "InvestigationNoteResponse"
+      },
+      "InvestigationPriorityEnum": {
+        "type": "string",
+        "enum": [
+          "Low",
+          "Medium",
+          "High",
+          "Urgent"
+        ],
+        "title": "InvestigationPriorityEnum"
+      },
+      "InvestigationResponse": {
+        "properties": {
+          "investigation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Investigation Id"
+          },
+          "tender_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tender Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InvestigationStatusEnum"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/InvestigationPriorityEnum"
+          },
+          "assigned_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned To"
+          },
+          "opened_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened By"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "finding_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finding Summary"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/InvestigationNoteResponse"
+            },
+            "type": "array",
+            "title": "Notes",
+            "default": []
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceResponse"
+            },
+            "type": "array",
+            "title": "Evidence",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "investigation_id",
+          "tender_id",
+          "title",
+          "status",
+          "priority",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "InvestigationResponse"
+      },
+      "InvestigationStatusEnum": {
+        "type": "string",
+        "enum": [
+          "Open",
+          "In Review",
+          "Under Investigation",
+          "Resolved - False Positive",
+          "Resolved - Action Taken",
+          "Escalated",
+          "Closed"
+        ],
+        "title": "InvestigationStatusEnum"
+      },
+      "InvestigationUpdate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvestigationStatusEnum"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvestigationPriorityEnum"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assigned_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned To"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "finding_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finding Summary"
+          }
+        },
+        "type": "object",
+        "title": "InvestigationUpdate"
+      },
+      "ItemSchema": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Item Id"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "example": "Civil Works"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "example": "Works"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "description"
+        ],
+        "title": "ItemSchema"
+      },
+      "MilestoneSchema": {
+        "properties": {
+          "milestone_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Milestone Id"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "example": "PreBid Meeting Date"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type",
+            "example": "assessment"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "example": "Price Bid Opening Date"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "milestone_id"
+        ],
+        "title": "MilestoneSchema"
+      },
+      "MonthlyTrendItem": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "title": "Period",
+            "example": "2021-03"
+          },
+          "tender_count": {
+            "type": "integer",
+            "title": "Tender Count",
+            "example": 1420
+          },
+          "total_value_inr": {
+            "type": "number",
+            "title": "Total Value Inr",
+            "example": 4500000000.0
+          },
+          "mean_risk_score": {
+            "type": "number",
+            "title": "Mean Risk Score",
+            "example": 15.2
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "tender_count",
+          "total_value_inr",
+          "mean_risk_score"
+        ],
+        "title": "MonthlyTrendItem"
+      },
+      "OverviewKPIs": {
+        "properties": {
+          "total_tenders": {
+            "type": "integer",
+            "title": "Total Tenders",
+            "example": 34232
+          },
+          "total_volume_inr": {
+            "type": "number",
+            "title": "Total Volume Inr",
+            "example": 1020000000000.0
+          },
+          "flagged_tenders_count": {
+            "type": "integer",
+            "title": "Flagged Tenders Count",
+            "example": 5415
+          },
+          "high_risk_count": {
+            "type": "integer",
+            "title": "High Risk Count",
+            "example": 117
+          },
+          "critical_risk_count": {
+            "type": "integer",
+            "title": "Critical Risk Count",
+            "example": 1
+          },
+          "avg_risk_score": {
+            "type": "number",
+            "title": "Avg Risk Score",
+            "example": 14.85
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_tenders",
+          "total_volume_inr",
+          "flagged_tenders_count",
+          "high_risk_count",
+          "critical_risk_count",
+          "avg_risk_score"
+        ],
+        "title": "OverviewKPIs"
+      },
+      "PaginatedResponse_BuyerListItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BuyerListItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "List of items for current page"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total matching records count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "Current page number"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size",
+            "description": "Items per page"
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages",
+            "description": "Total number of pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "total_pages"
+        ],
+        "title": "PaginatedResponse[BuyerListItem]"
+      },
+      "PaginatedResponse_InvestigationResponse_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InvestigationResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "List of items for current page"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total matching records count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "Current page number"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size",
+            "description": "Items per page"
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages",
+            "description": "Total number of pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "total_pages"
+        ],
+        "title": "PaginatedResponse[InvestigationResponse]"
+      },
+      "PaginatedResponse_TenderListItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TenderListItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "List of items for current page"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total matching records count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "Current page number"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size",
+            "description": "Items per page"
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages",
+            "description": "Total number of pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "total_pages"
+        ],
+        "title": "PaginatedResponse[TenderListItem]"
+      },
+      "RiskBandCount": {
+        "properties": {
+          "band": {
+            "type": "string",
+            "title": "Band",
+            "example": "High"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "example": 117
+          },
+          "percentage": {
+            "type": "number",
+            "title": "Percentage",
+            "example": 0.34
+          }
+        },
+        "type": "object",
+        "required": [
+          "band",
+          "count",
+          "percentage"
+        ],
+        "title": "RiskBandCount"
+      },
+      "ScoreDriverSchema": {
+        "properties": {
+          "driver_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Id"
+          },
+          "feature": {
+            "type": "string",
+            "title": "Feature",
+            "example": "submission_window_days_imputed"
+          },
+          "direction": {
+            "type": "string",
+            "title": "Direction",
+            "example": "increases_anomaly_risk"
+          },
+          "magnitude": {
+            "type": "number",
+            "title": "Magnitude",
+            "example": 0.2882
+          },
+          "rank": {
+            "type": "integer",
+            "title": "Rank",
+            "example": 1
+          },
+          "feature_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feature Name",
+            "example": "Bidding Window Duration (Imputed)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feature",
+          "direction",
+          "magnitude",
+          "rank"
+        ],
+        "title": "ScoreDriverSchema"
+      },
+      "StatsOverviewResponse": {
+        "properties": {
+          "kpis": {
+            "$ref": "#/components/schemas/OverviewKPIs"
+          },
+          "risk_distribution": {
+            "items": {
+              "$ref": "#/components/schemas/RiskBandCount"
+            },
+            "type": "array",
+            "title": "Risk Distribution"
+          },
+          "trends": {
+            "items": {
+              "$ref": "#/components/schemas/MonthlyTrendItem"
+            },
+            "type": "array",
+            "title": "Trends"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kpis",
+          "risk_distribution",
+          "trends"
+        ],
+        "title": "StatsOverviewResponse"
+      },
+      "TenderDetail": {
+        "properties": {
+          "tender_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tender Id"
+          },
+          "ocid": {
+            "type": "string",
+            "title": "Ocid"
+          },
+          "source_tender_id": {
+            "type": "string",
+            "title": "Source Tender Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "buyer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Buyer Id"
+          },
+          "buyer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Name"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage",
+            "default": "Unknown"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "procurement_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Procurement Method",
+            "default": "Unknown"
+          },
+          "estimated_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Value"
+          },
+          "number_of_tenderers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number Of Tenderers"
+          },
+          "date_published": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Published"
+          },
+          "risk_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Score"
+          },
+          "risk_band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Band"
+          },
+          "red_flags": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Red Flags"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type",
+            "default": "Other"
+          },
+          "fiscal_year": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiscal Year"
+          },
+          "payment_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Mode"
+          },
+          "external_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Reference"
+          },
+          "duration_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Days"
+          },
+          "allow_two_stage": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow Two Stage",
+            "default": false
+          },
+          "allow_preferential": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow Preferential",
+            "default": false
+          },
+          "multi_currency": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multi Currency",
+            "default": false
+          },
+          "bid_opening_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bid Opening Date"
+          },
+          "submission_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submission Method"
+          },
+          "source_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source File"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TenderScoreSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreDriverSchema"
+            },
+            "type": "array",
+            "title": "Drivers",
+            "default": []
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemSchema"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          },
+          "milestones": {
+            "items": {
+              "$ref": "#/components/schemas/MilestoneSchema"
+            },
+            "type": "array",
+            "title": "Milestones",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "tender_id",
+          "ocid",
+          "source_tender_id",
+          "buyer_id"
+        ],
+        "title": "TenderDetail"
+      },
+      "TenderListItem": {
+        "properties": {
+          "tender_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tender Id"
+          },
+          "ocid": {
+            "type": "string",
+            "title": "Ocid"
+          },
+          "source_tender_id": {
+            "type": "string",
+            "title": "Source Tender Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "buyer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Buyer Id"
+          },
+          "buyer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Name"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage",
+            "default": "Unknown"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "procurement_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Procurement Method",
+            "default": "Unknown"
+          },
+          "estimated_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Value"
+          },
+          "number_of_tenderers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number Of Tenderers"
+          },
+          "date_published": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Published"
+          },
+          "risk_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Score"
+          },
+          "risk_band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Band"
+          },
+          "red_flags": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Red Flags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tender_id",
+          "ocid",
+          "source_tender_id",
+          "buyer_id"
+        ],
+        "title": "TenderListItem"
+      },
+      "TenderScoreRequest": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "default": "Procurement of Works",
+            "example": "Construction of Bridge on River Barak"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "description": "Goods, Services, or Works",
+            "default": "Works",
+            "example": "Works"
+          },
+          "procurement_method": {
+            "type": "string",
+            "title": "Procurement Method",
+            "default": "Open Tender",
+            "example": "Open Tender"
+          },
+          "estimated_value": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Value",
+            "description": "Value in INR",
+            "default": 25000000.0,
+            "example": 25000000.0
+          },
+          "number_of_tenderers": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number Of Tenderers",
+            "description": "Number of bids received",
+            "default": 1,
+            "example": 1
+          },
+          "submission_window_days": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submission Window Days",
+            "description": "Days between notice and bid deadline",
+            "default": 3.0,
+            "example": 3.0
+          },
+          "duration_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Days",
+            "description": "Contract duration period in days",
+            "default": 90,
+            "example": 90
+          },
+          "date_inversion_flag": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Inversion Flag",
+            "description": "1 if published after bid opening",
+            "default": 0,
+            "example": 0
+          },
+          "is_published_weekend": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Published Weekend",
+            "description": "1 if published on Saturday or Sunday",
+            "default": 0,
+            "example": 0
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage",
+            "description": "Tender lifecycle stage",
+            "default": "AOC",
+            "example": "AOC"
+          }
+        },
+        "type": "object",
+        "title": "TenderScoreRequest"
+      },
+      "TenderScoreResponse": {
+        "properties": {
+          "risk_score": {
+            "type": "number",
+            "title": "Risk Score",
+            "description": "Composite risk score (0-100 scale)",
+            "example": 74.5
+          },
+          "risk_band": {
+            "type": "string",
+            "title": "Risk Band",
+            "description": "Calibrated risk band (Low, Medium, High, Critical)",
+            "example": "High"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version",
+            "example": "1.0.0"
+          },
+          "score_ml_component": {
+            "type": "number",
+            "title": "Score Ml Component",
+            "example": 68.2
+          },
+          "score_competition_component": {
+            "type": "number",
+            "title": "Score Competition Component",
+            "example": 85.0
+          },
+          "score_timing_component": {
+            "type": "number",
+            "title": "Score Timing Component",
+            "example": 70.0
+          },
+          "score_forensic_component": {
+            "type": "number",
+            "title": "Score Forensic Component",
+            "example": 45.0
+          },
+          "red_flags": {
+            "type": "string",
+            "title": "Red Flags",
+            "example": "SINGLE_BIDDER, ABNORMALLY_SHORT_WINDOW"
+          },
+          "audit_explanation": {
+            "type": "string",
+            "title": "Audit Explanation",
+            "example": "Primary model risk indicators: Bidding Window Duration (Imputed), Number of Competing Tenderers."
+          },
+          "top_drivers": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureDriverExplanation"
+            },
+            "type": "array",
+            "title": "Top Drivers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "risk_score",
+          "risk_band",
+          "model_version",
+          "score_ml_component",
+          "score_competition_component",
+          "score_timing_component",
+          "score_forensic_component",
+          "red_flags",
+          "audit_explanation"
+        ],
+        "title": "TenderScoreResponse"
+      },
+      "TenderScoreSchema": {
+        "properties": {
+          "score_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Id"
+          },
+          "risk_score": {
+            "type": "number",
+            "title": "Risk Score",
+            "example": 42.5
+          },
+          "risk_band": {
+            "type": "string",
+            "title": "Risk Band",
+            "example": "Medium"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version",
+            "example": "1.0.0"
+          },
+          "scored_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scored At"
+          },
+          "score_ml_component": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Ml Component"
+          },
+          "score_competition_component": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Competition Component"
+          },
+          "score_timing_component": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Timing Component"
+          },
+          "score_forensic_component": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Forensic Component"
+          },
+          "red_flags": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Red Flags"
+          },
+          "audit_explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audit Explanation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "risk_score",
+          "risk_band",
+          "model_version"
+        ],
+        "title": "TenderScoreSchema"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

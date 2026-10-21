@@ -79,3 +79,11 @@ docs/
 
 - **[Phase 4 Database Implementation Report](phase_4_report.md):**  
   Architecture report covering PostgreSQL schema review, Alembic migrations, append-only audit log trigger, idempotent bulk loading, full-text search, and row-count reconciliation across 273,957 records.
+
+---
+
+## 6. Backend API Service
+
+- **[Phase 5 Backend Service Report](phase_5_report.md):**  
+  Service implementation report covering FastAPI endpoints under `/api/v1`, OpenAPI schema export, multi-dimensional filters, single tender scoring with Isolation Forest & SHAP, query latency benchmarks, and investigation workflows.
+

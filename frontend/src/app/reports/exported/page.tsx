@@ -2,13 +2,19 @@
 
 import React from 'react';
 import { FileText, Download } from 'lucide-react';
+import { exportToCsv } from '@/utils/export';
 
 export default function ExportedReportsPage() {
   const exportsList = [
-    { id: 'EXP-1042', name: 'Special_Audit_Dossier_C1042_ABC_Supplies.pdf', date: '2026-02-18 11:45 AM', size: '3.4 MB', author: 'Dr. Sunita Deshmukh' },
-    { id: 'EXP-1041', name: 'Triage_Queue_Critical_Summary_FY26.csv', date: '2026-02-17 05:20 PM', size: '1.2 MB', author: 'Rajesh Sharma' },
-    { id: 'EXP-1040', name: 'Vendor_Cartel_Graph_Export_V001.pdf', date: '2026-02-16 02:10 PM', size: '5.1 MB', author: 'Rajesh Sharma' }
+    { id: 'EXP-1041', name: 'Tenders_Registry_Risk_Summary.csv', date: '2026-02-17 05:20 PM', size: '1.2 MB', author: 'Rajesh Sharma' },
+    { id: 'EXP-1042', name: 'Active_Investigation_Audit_Trail.csv', date: '2026-02-18 11:45 AM', size: '2.4 MB', author: 'Dr. Sunita Deshmukh' },
   ];
+
+  const handleDownload = (item: typeof exportsList[0]) => {
+    const headers = ['Export ID', 'Report Name', 'Date', 'Author', 'Status'];
+    const rows = [[item.id, item.name, item.date, item.author, 'Archived & Verified']];
+    exportToCsv(item.name, headers, rows);
+  };
 
   return (
     <div className="space-y-5">
@@ -37,7 +43,7 @@ export default function ExportedReportsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {exportsList.map(item => (
+              {exportsList.map((item) => (
                 <tr key={item.id} className="hover:bg-slate-50/80">
                   <td className="font-semibold text-xs text-slate-900">{item.name}</td>
                   <td className="font-mono text-2xs text-slate-500">{item.date}</td>
@@ -45,11 +51,11 @@ export default function ExportedReportsPage() {
                   <td className="text-xs text-slate-700">{item.author}</td>
                   <td>
                     <button
-                      onClick={() => alert(`Downloading ${item.name}...`)}
-                      className="inline-flex items-center gap-1 text-2xs font-bold text-navy-900 hover:underline"
+                      onClick={() => handleDownload(item)}
+                      className="inline-flex items-center gap-1 text-2xs font-bold text-slate-900 hover:underline"
                     >
                       <Download className="w-3 h-3" />
-                      <span>Download File</span>
+                      <span>Download Archive</span>
                     </button>
                   </td>
                 </tr>

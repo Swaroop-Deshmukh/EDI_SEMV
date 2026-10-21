@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import {
   Shield,
   Search,
@@ -26,7 +27,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { MOCK_CONTRACTS } from '@/mock/contracts';
+import { useTenders } from '@/api/hooks';
 
 export default function HomePage() {
   const router = useRouter();
@@ -35,17 +36,13 @@ export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
 
-  const filteredContracts = MOCK_CONTRACTS.filter(c => {
-    const matchesSearch =
-      c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.contractNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.buyerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.vendorName.toLowerCase().includes(searchQuery.toLowerCase());
-
-    const matchesCategory = categoryFilter === 'All' || c.procurementCategory === categoryFilter;
-    return matchesSearch && matchesCategory;
+  const { data: tendersData, isLoading: isTendersLoading } = useTenders({
+    search: searchQuery.trim() || undefined,
+    category: categoryFilter === 'All' ? undefined : categoryFilter,
+    page_size: 6,
   });
+
+  const liveTenders = tendersData?.items || [];
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-800 font-sans flex flex-col selection:bg-blue-600 selection:text-white">
@@ -403,34 +400,37 @@ export default function HomePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredContracts.slice(0, 5).map((c) => (
-                    <tr key={c.id} className="hover:bg-blue-50/40 transition-colors">
+                  {liveTenders.map((c) => (
+                    <tr key={c.tender_id} className="hover:bg-blue-50/40 transition-colors">
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-900 hover:text-blue-600 cursor-pointer line-clamp-1">
+                        <Link
+                          href={`/procurement/contracts/${c.tender_id}`}
+                          className="font-bold text-slate-900 hover:text-blue-600 cursor-pointer line-clamp-1"
+                        >
                           {c.title}
-                        </div>
+                        </Link>
                         <div className="text-2xs font-mono text-slate-400 mt-0.5">
-                          Ref: {c.contractNumber} • {c.id}
+                          Ref: {c.ocid}
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="text-slate-800 font-semibold text-2xs">{c.buyerName}</div>
-                        <div className="text-[10px] text-slate-500">{c.department}</div>
+                        <div className="text-slate-800 font-semibold text-2xs truncate max-w-xs">{c.buyer_name || 'Procuring Authority'}</div>
+                        <div className="text-[10px] text-slate-500">{c.category || 'Works'}</div>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap text-2xs font-mono text-slate-600">
-                        {c.awardDate} 15:00 IST
+                        {c.date_published ? c.date_published.substring(0, 10) : '2026-01-01'}
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap font-mono font-bold text-slate-900 text-2xs">
-                        ₹{(c.contractValue / 10000000).toFixed(2)} Cr
+                        ₹{(((c.estimated_value || 0)) / 100000).toFixed(2)} L
                       </td>
                       <td className="py-3.5 px-4 text-center">
-                        {c.riskLevel === 'LOW' ? (
+                        {c.risk_band === 'Low' || !c.risk_band ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Certified Clear
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Low Risk
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-amber-50 text-amber-700 px-2.5 py-0.5 rounded-full border border-amber-200">
-                            <AlertTriangle className="w-3 h-3 text-amber-600" /> AI Screened
+                            <AlertTriangle className="w-3 h-3 text-amber-600" /> Screened ({c.risk_band})
                           </span>
                         )}
                       </td>
@@ -441,7 +441,7 @@ export default function HomePage() {
             </div>
 
             <div className="p-3 bg-slate-50 border-t border-slate-200 text-center text-2xs text-slate-500">
-              Showing 5 of {filteredContracts.length} available public procurement entries.
+              Showing {liveTenders.length} live public procurement entries from Assam OCDS database.
             </div>
           </div>
         </div>

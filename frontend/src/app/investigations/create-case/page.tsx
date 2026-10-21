@@ -1,38 +1,76 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { ArrowLeft, PlusCircle, CheckCircle2 } from 'lucide-react';
-import { useCase } from '@/context/CaseContext';
-import { MOCK_CONTRACTS } from '@/mock/contracts';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowLeft, PlusCircle, CheckCircle2, Loader2, ShieldAlert } from 'lucide-react';
+import { useCases } from '@/context/CaseContext';
+import { useTender, useTenders } from '@/api/hooks';
 
-export default function CreateCasePage() {
+function CreateCaseForm() {
   const router = useRouter();
-  const { createCase } = useCase();
+  const searchParams = useSearchParams();
+  const tenderIdParam = searchParams.get('tender_id') || '';
 
-  const [contractId, setContractId] = useState('C-1042');
-  const [caseTitle, setCaseTitle] = useState('Inquiry into Single-Bidder Medical Gas Pipeline Allocation');
-  const [summary, setSummary] = useState('Formal investigation opened due to single-bidder monopoly on compressed 3-day notice window and common director linkage with competing vendors.');
-  const [recommendedAction, setRecommendedAction] = useState('Freeze remaining payment vouchers and refer to State Vigilance Commission.');
+  const { createCase } = useCases();
 
-  const selectedContract = MOCK_CONTRACTS.find(c => c.id === contractId) || MOCK_CONTRACTS[0];
+  // If a tenderId was passed in query, load its details
+  const { data: tenderDetail } = useTender(tenderIdParam);
+  // Also load a list of top elevated risk notices for the dropdown
+  const { data: highRiskTendersData } = useTenders({ risk_band: 'High', page_size: 10 });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [selectedTenderId, setSelectedTenderId] = useState(tenderIdParam);
+  const [caseTitle, setCaseTitle] = useState('');
+  const [summary, setSummary] = useState('');
+  const [priority, setPriority] = useState<'Urgent' | 'High' | 'Medium' | 'Low'>('High');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (tenderDetail) {
+      setSelectedTenderId(tenderDetail.tender_id);
+      setCaseTitle(`Inquiry into Notice: ${tenderDetail.title.substring(0, 60)}`);
+      setSummary(
+        `Formal inquiry initiated based on elevated calibrated risk score (${Math.round(
+          tenderDetail.risk_score || 0
+        )}/100) and procedural timing flags.`
+      );
+      if (tenderDetail.risk_band === 'Critical') setPriority('Urgent');
+      else if (tenderDetail.risk_band === 'High') setPriority('High');
+      else setPriority('Medium');
+    } else if (tenderIdParam) {
+      setSelectedTenderId(tenderIdParam);
+      setCaseTitle(`Inquiry regarding Tender Notice ${tenderIdParam}`);
+      setSummary('Formal investigation opened based on detected procurement anomalies.');
+    } else if (highRiskTendersData?.items && highRiskTendersData.items.length > 0 && !selectedTenderId) {
+      const first = highRiskTendersData.items[0];
+      setSelectedTenderId(first.tender_id);
+      setCaseTitle(`Inquiry into Notice: ${first.title.substring(0, 60)}`);
+      setSummary(`Formal inquiry opened for notice ${first.ocid} based on elevated risk indicators.`);
+    }
+  }, [tenderDetail, tenderIdParam, highRiskTendersData, selectedTenderId]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const created = createCase({
-      primaryContractId: selectedContract.id,
-      primaryContractNumber: selectedContract.contractNumber,
-      title: caseTitle,
-      vendorId: selectedContract.vendorId,
-      vendorName: selectedContract.vendorName,
-      buyerName: selectedContract.buyerName,
-      riskScore: selectedContract.riskScore,
-      summary,
-      recommendedAction
-    });
+    if (!selectedTenderId) return;
 
-    router.push(`/investigations/${selectedContract.id}`);
+    setIsSubmitting(true);
+    try {
+      const created = await createCase({
+        primaryContractId: selectedTenderId,
+        primaryContractNumber: tenderDetail?.ocid || selectedTenderId,
+        title: caseTitle || `Investigation on Tender ${selectedTenderId}`,
+        priority: priority as any,
+        buyerName: tenderDetail?.buyer_name || 'Procuring Authority',
+        riskScore: Math.round(tenderDetail?.risk_score || 75),
+        summary,
+        recommendedAction: 'Verify physical milestone deliverables and audit procedural timelines.',
+      });
+
+      router.push(`/investigations/${created.id}`);
+    } catch (err) {
+      console.error('Failed to create investigation case:', err);
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -40,10 +78,10 @@ export default function CreateCasePage() {
       <div className="flex items-center justify-between">
         <Link
           href="/investigations/cases"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-navy-900 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to My Cases</span>
+          <span>Back to Active Cases</span>
         </Link>
       </div>
 
@@ -56,107 +94,130 @@ export default function CreateCasePage() {
           </div>
           <h2 className="text-lg font-bold text-slate-900">Initiate Formal Investigation Case</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Creates a trackable audit case file, assigns evidence locker permissions, and registers chronological logs.
+            Creates a trackable audit case file committed to PostgreSQL, assigns evidence permissions, and begins immutable audit logging.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-800 mb-1">
-              Target Procurement Contract
+            <label className="block text-2xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+              Select Target Tender Notice
             </label>
-            <select
-              value={contractId}
-              onChange={e => {
-                setContractId(e.target.value);
-                const c = MOCK_CONTRACTS.find(item => item.id === e.target.value);
-                if (c) {
-                  setCaseTitle(`Inquiry regarding Contract ${c.id}: ${c.title}`);
-                }
-              }}
-              className="w-full p-2.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900"
-            >
-              {MOCK_CONTRACTS.map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.id} — {c.contractNumber} ({c.vendorName} • ₹{(c.contractValue/100000).toFixed(1)}L • Risk {c.riskScore})
-                </option>
-              ))}
-            </select>
+            <div className="space-y-1.5">
+              <input
+                type="text"
+                required
+                value={selectedTenderId}
+                onChange={(e) => setSelectedTenderId(e.target.value)}
+                placeholder="Enter Tender UUID or OCID..."
+                className="w-full p-2.5 text-xs border border-slate-300 rounded-md font-mono text-slate-900 focus:ring-2 focus:ring-slate-900"
+              />
+              {highRiskTendersData?.items && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <span className="text-3xs text-slate-400 self-center">Quick Select Elevated Risk:</span>
+                  {highRiskTendersData.items.slice(0, 3).map((item) => (
+                    <button
+                      key={item.tender_id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedTenderId(item.tender_id);
+                        setCaseTitle(`Inquiry into Notice: ${item.title.substring(0, 50)}`);
+                        setSummary(`Formal inquiry opened for notice ${item.ocid}.`);
+                      }}
+                      className="text-3xs font-mono bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded"
+                    >
+                      {item.ocid.substring(0, 16)}...
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-800 mb-1">
-              Formal Case Title
+            <label className="block text-2xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+              Investigation Title
             </label>
             <input
               type="text"
               required
               value={caseTitle}
-              onChange={e => setCaseTitle(e.target.value)}
-              className="w-full p-2.5 text-xs border border-slate-300 rounded-md text-slate-900 font-medium"
+              onChange={(e) => setCaseTitle(e.target.value)}
+              placeholder="e.g. Inquiry into Single-Bidder Road Construction Notice"
+              className="w-full p-2.5 text-xs border border-slate-300 rounded-md text-slate-900 focus:ring-2 focus:ring-slate-900"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-800 mb-1">
-              Executive Investigation Summary & Justification
+            <label className="block text-2xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+              Initial Priority Level
+            </label>
+            <select
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as any)}
+              className="w-full p-2.5 text-xs border border-slate-300 rounded-md text-slate-900 bg-white focus:ring-2 focus:ring-slate-900"
+            >
+              <option value="Urgent">Urgent Priority (Immediate Escalation)</option>
+              <option value="High">High Priority (Urgent Review)</option>
+              <option value="Medium">Medium Priority (Standard Triage)</option>
+              <option value="Low">Low Priority (Baseline Surveillance)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-2xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+              Preliminary Audit Findings & Justification
             </label>
             <textarea
-              rows={4}
               required
+              rows={4}
               value={summary}
-              onChange={e => setSummary(e.target.value)}
-              placeholder="Explain why this transaction is being elevated into a formal audit case..."
-              className="w-full p-2.5 text-xs border border-slate-300 rounded-md text-slate-900"
+              onChange={(e) => setSummary(e.target.value)}
+              placeholder="Document observed anomalies, compressed submission windows, or forensic score drivers..."
+              className="w-full p-2.5 text-xs border border-slate-300 rounded-md text-slate-900 focus:ring-2 focus:ring-slate-900 leading-relaxed"
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-800 mb-1">
-              Recommended Initial Auditor Actions
-            </label>
-            <input
-              type="text"
-              value={recommendedAction}
-              onChange={e => setRecommendedAction(e.target.value)}
-              placeholder="e.g. Request original bid opening registers..."
-              className="w-full p-2.5 text-xs border border-slate-300 rounded-md text-slate-900"
-            />
-          </div>
+          <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+            <span className="text-2xs text-slate-400">
+              Action will be immutably recorded in the database audit log.
+            </span>
 
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-md text-2xs text-slate-600 space-y-1">
-            <span className="font-bold text-slate-800 block">Target Transaction Snapshot:</span>
-            <div className="flex justify-between">
-              <span>Procuring Entity:</span>
-              <span className="font-medium text-slate-900">{selectedContract.buyerName}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Awarded Vendor:</span>
-              <span className="font-medium text-slate-900">{selectedContract.vendorName}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Initial Anomaly Score:</span>
-              <span className="font-mono font-bold text-red-700">{selectedContract.riskScore}/100 ({selectedContract.riskLevel})</span>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-            <Link
-              href="/investigations/cases"
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-md transition-colors"
-            >
-              Cancel
-            </Link>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-navy-900 hover:bg-navy-800 rounded-md transition-colors shadow-xs"
+              disabled={isSubmitting || !selectedTenderId.trim()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-md transition-colors shadow-2xs disabled:opacity-50"
             >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Create & Open Case Dossier</span>
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Submitting to Database...</span>
+                </>
+              ) : (
+                <>
+                  <PlusCircle className="w-4 h-4" />
+                  <span>Create & Open Dossier</span>
+                </>
+              )}
             </button>
           </div>
         </form>
       </div>
     </div>
+  );
+}
+
+export default function CreateCasePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-12 text-center text-slate-500 flex flex-col items-center">
+          <Loader2 className="w-6 h-6 animate-spin text-slate-600 mb-2" />
+          <span className="text-xs">Loading case dossier form...</span>
+        </div>
+      }
+    >
+      <CreateCaseForm />
+    </Suspense>
   );
 }

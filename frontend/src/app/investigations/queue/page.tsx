@@ -1,301 +1,308 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   ShieldAlert,
   Search,
   Filter,
-  ArrowUpDown,
   ArrowRight,
   Download,
   RotateCcw,
-  CheckSquare,
   Building2,
   Calendar,
-  DollarSign
+  DollarSign,
+  Loader2,
+  CheckCircle2,
 } from 'lucide-react';
-import { MOCK_INVESTIGATIONS, Investigation } from '@/mock/investigations';
+import { useTenders } from '@/api/hooks';
+import { RiskBand } from '@/api/types';
 import { RiskBadge } from '@/components/common/RiskBadge';
-import { StatusBadge } from '@/components/common/StatusBadge';
+import { exportToCsv } from '@/utils/export';
 
 export default function InvestigationQueuePage() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedRisk, setSelectedRisk] = useState<string>('ALL');
+  const [selectedRisk, setSelectedRisk] = useState<RiskBand | 'ALL'>('ALL');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
-  const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
-  const [sortBy, setSortBy] = useState<'risk' | 'value' | 'date'>('risk');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [page, setPage] = useState(1);
+  const pageSize = 15;
 
-  const filteredItems = useMemo(() => {
-    return MOCK_INVESTIGATIONS.filter(item => {
-      // Search
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const match =
-          item.contractId.toLowerCase().includes(q) ||
-          item.contractNumber.toLowerCase().includes(q) ||
-          item.vendorName.toLowerCase().includes(q) ||
-          item.buyerName.toLowerCase().includes(q) ||
-          item.primaryTrigger.toLowerCase().includes(q);
-        if (!match) return false;
-      }
+  const {
+    data: tendersData,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useTenders({
+    search: searchQuery.trim() || undefined,
+    risk_band: selectedRisk === 'ALL' ? undefined : selectedRisk,
+    category: selectedCategory === 'ALL' ? undefined : selectedCategory,
+    sort_by: 'risk_score',
+    sort_order: 'desc',
+    page,
+    page_size: pageSize,
+  });
 
-      // Risk filter
-      if (selectedRisk !== 'ALL' && item.riskLevel !== selectedRisk) {
-        return false;
-      }
+  const tenders = tendersData?.items || [];
+  const total = tendersData?.total || 0;
+  const totalPages = tendersData?.total_pages || 1;
 
-      // Category filter
-      if (selectedCategory !== 'ALL' && item.procurementCategory !== selectedCategory) {
-        return false;
-      }
-
-      // Status filter
-      if (selectedStatus !== 'ALL' && item.status !== selectedStatus) {
-        return false;
-      }
-
-      return true;
-    }).sort((a, b) => {
-      let valA = 0;
-      let valB = 0;
-      if (sortBy === 'risk') {
-        valA = a.riskScore;
-        valB = b.riskScore;
-      } else if (sortBy === 'value') {
-        valA = a.contractValue;
-        valB = b.contractValue;
-      } else if (sortBy === 'date') {
-        valA = new Date(a.datePublished).getTime();
-        valB = new Date(b.datePublished).getTime();
-      }
-      return sortOrder === 'desc' ? valB - valA : valA - valB;
-    });
-  }, [searchQuery, selectedRisk, selectedCategory, selectedStatus, sortBy, sortOrder]);
-
-  const handleResetFilters = () => {
-    setSearchQuery('');
-    setSelectedRisk('ALL');
-    setSelectedCategory('ALL');
-    setSelectedStatus('ALL');
-    setSortBy('risk');
-    setSortOrder('desc');
+  const handleExportCsv = () => {
+    const headers = [
+      'Tender ID',
+      'OCID',
+      'Notice Title',
+      'Procuring Entity',
+      'Category',
+      'Value (INR)',
+      'Published Date',
+      'Risk Score',
+      'Risk Band',
+      'Red Flags',
+    ];
+    const rows = tenders.map((t) => [
+      t.tender_id,
+      t.ocid,
+      t.title,
+      t.buyer_name || 'N/A',
+      t.category || 'N/A',
+      t.estimated_value || 0,
+      t.date_published || 'N/A',
+      Math.round(t.risk_score || 0),
+      t.risk_band || 'Low',
+      (t.red_flags || []).join('; '),
+    ]);
+    exportToCsv('investigation_anomaly_queue.csv', headers, rows);
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-lg border border-slate-200 shadow-2xs">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-2xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-              CASE TRIAGE WORKSPACE
+              CASE TRIAGE
             </span>
-            <span className="text-2xs font-mono text-slate-400">Total Flagged: 382 Records</span>
           </div>
-          <h2 className="text-lg font-bold text-slate-900">Procurement Investigation Queue</h2>
+          <h2 className="text-lg font-bold text-slate-900">Procurement Anomaly Triage Queue</h2>
           <p className="text-xs text-slate-600 mt-0.5">
-            Prioritized investigative queue ranked by multi-dimensional anomaly scores and statutory red flags.
+            Prioritized operational queue of tenders flagged with elevated anomaly indicators across 34,232 notices.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => alert('Mock: Exporting Investigation Queue CSV Dossier...')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors"
-          >
-            <Download className="w-3.5 h-3.5 text-slate-500" />
-            <span>Export Queue CSV</span>
-          </button>
-        </div>
+        <button
+          onClick={handleExportCsv}
+          disabled={tenders.length === 0}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors shadow-2xs disabled:opacity-50"
+        >
+          <Download className="w-3.5 h-3.5 text-slate-500" />
+          <span>Export Triage Queue (CSV)</span>
+        </button>
       </div>
 
-      {/* Filter Toolbar */}
+      {/* Filter Matrix */}
       <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-2xs space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {/* Search Box */}
-          <div className="lg:col-span-2 relative">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+          <div className="lg:col-span-6 relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
               type="text"
               value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Search contract, vendor name, buyer, or trigger..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-navy-900 focus:border-navy-900 text-slate-900"
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Filter by notice OCID, title, or procuring department..."
+              className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 rounded-md text-slate-900 focus:ring-2 focus:ring-slate-900"
             />
           </div>
 
-          {/* Risk Level Filter */}
-          <div>
+          <div className="lg:col-span-3">
             <select
               value={selectedRisk}
-              onChange={e => setSelectedRisk(e.target.value)}
-              className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-navy-900 text-slate-800 bg-white"
+              onChange={(e) => {
+                setSelectedRisk(e.target.value as any);
+                setPage(1);
+              }}
+              className="w-full py-1.5 px-2.5 text-xs border border-slate-300 rounded-md text-slate-900 bg-white focus:ring-2 focus:ring-slate-900"
             >
               <option value="ALL">All Risk Bands</option>
-              <option value="CRITICAL">Critical (75.0 - 100.0)</option>
-              <option value="HIGH">High (55.0 - 74.9)</option>
-              <option value="MEDIUM">Medium (30.0 - 54.9)</option>
-              <option value="LOW">Low (0.0 - 29.9)</option>
+              <option value="Critical">Critical Risk Only</option>
+              <option value="High">High Risk Only</option>
+              <option value="Medium">Medium Risk Only</option>
+              <option value="Low">Low Risk Only</option>
             </select>
           </div>
 
-          {/* Category Filter */}
-          <div>
+          <div className="lg:col-span-3">
             <select
               value={selectedCategory}
-              onChange={e => setSelectedCategory(e.target.value)}
-              className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-navy-900 text-slate-800 bg-white"
+              onChange={(e) => {
+                setSelectedCategory(e.target.value);
+                setPage(1);
+              }}
+              className="w-full py-1.5 px-2.5 text-xs border border-slate-300 rounded-md text-slate-900 bg-white focus:ring-2 focus:ring-slate-900"
             >
-              <option value="ALL">All Categories</option>
-              <option value="Goods">Goods</option>
+              <option value="ALL">All Procurement Categories</option>
               <option value="Works">Works</option>
+              <option value="Goods">Goods</option>
               <option value="Services">Services</option>
             </select>
           </div>
-
-          {/* Status Filter */}
-          <div>
-            <select
-              value={selectedStatus}
-              onChange={e => setSelectedStatus(e.target.value)}
-              className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-navy-900 text-slate-800 bg-white"
-            >
-              <option value="ALL">All Case Statuses</option>
-              <option value="NEW">New Alerts</option>
-              <option value="UNDER_REVIEW">Under Review</option>
-              <option value="EVIDENCE_COLLECTED">Evidence Assembled</option>
-              <option value="SENIOR_REVIEW">Senior Review Required</option>
-              <option value="ESCALATED">Escalated</option>
-              <option value="RESOLVED">Resolved</option>
-            </select>
-          </div>
         </div>
 
-        {/* Active Filter Badges and Reset Button */}
-        <div className="flex items-center justify-between text-2xs pt-2 border-t border-slate-100">
-          <div className="text-slate-500">
-            Showing <span className="font-semibold text-slate-800">{filteredItems.length}</span> matching investigation transactions.
-          </div>
-          <button
-            onClick={handleResetFilters}
-            className="flex items-center gap-1 text-slate-500 hover:text-navy-900 transition-colors font-medium"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>Reset Filters</span>
-          </button>
+        <div className="flex items-center justify-between text-2xs text-slate-500 pt-1">
+          <span>Found {total.toLocaleString()} flagged notice(s)</span>
+          {(searchQuery || selectedRisk !== 'ALL' || selectedCategory !== 'ALL') && (
+            <button
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedRisk('ALL');
+                setSelectedCategory('ALL');
+                setPage(1);
+              }}
+              className="text-blue-600 hover:underline font-semibold"
+            >
+              Reset Filters
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Investigation Table */}
+      {/* Main List */}
       <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left gov-table">
-            <thead>
-              <tr>
-                <th>Contract ID / Ref</th>
-                <th>Procuring Department & Vendor</th>
-                <th>Contract Value</th>
-                <th onClick={() => { setSortBy('risk'); setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc'); }} className="cursor-pointer hover:bg-slate-100">
-                  <div className="flex items-center gap-1">
-                    <span>Risk Score</span>
-                    <ArrowUpDown className="w-3 h-3" />
-                  </div>
-                </th>
-                <th>Primary Investigative Trigger</th>
-                <th>Assigned Auditor</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredItems.length === 0 ? (
+        {isLoading ? (
+          <div className="p-12 text-center text-slate-500 flex flex-col items-center">
+            <Loader2 className="w-6 h-6 animate-spin text-slate-600 mb-2" />
+            <span className="text-xs">Prioritizing live anomaly notices...</span>
+          </div>
+        ) : isError ? (
+          <div className="p-8 text-center text-red-600 space-y-2">
+            <ShieldAlert className="w-6 h-6 mx-auto" />
+            <p className="text-xs font-semibold">{error?.message || 'Error loading anomaly queue'}</p>
+            <button
+              onClick={() => refetch()}
+              className="px-3 py-1 bg-red-100 text-red-800 rounded text-xs font-bold"
+            >
+              Retry
+            </button>
+          </div>
+        ) : tenders.length === 0 ? (
+          <div className="p-12 text-center text-slate-500 space-y-2">
+            <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
+            <h4 className="text-sm font-semibold text-slate-800">Queue Clear</h4>
+            <p className="text-xs text-slate-500">No tenders match the specified risk criteria.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left gov-table">
+              <thead>
                 <tr>
-                  <td colSpan={8} className="text-center py-12 text-slate-500 text-xs">
-                    No procurement records match the current filter criteria.
-                  </td>
+                  <th>Tender Notice & OCID</th>
+                  <th>Procuring Entity</th>
+                  <th>Category</th>
+                  <th>Estimated Value</th>
+                  <th>Calibrated Score</th>
+                  <th>Risk Band</th>
+                  <th>Primary Indicators</th>
+                  <th>Actions</th>
                 </tr>
-              ) : (
-                filteredItems.map(item => (
-                  <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td>
-                      <Link
-                        href={`/investigations/${item.contractId}`}
-                        className="font-mono font-bold text-xs text-navy-900 hover:underline block"
-                      >
-                        {item.contractId}
-                      </Link>
-                      <span className="text-2xs font-mono text-slate-400 block">{item.contractNumber}</span>
-                      <span className="inline-block mt-0.5 text-2xs px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-medium">
-                        {item.procurementCategory} • {item.procurementMethod}
-                      </span>
-                    </td>
-                    <td>
-                      <Link
-                        href={`/entities/vendors/${item.vendorId}`}
-                        className="text-xs font-semibold text-slate-900 hover:text-navy-900 hover:underline block truncate max-w-[200px]"
-                      >
-                        {item.vendorName}
-                      </Link>
-                      <span className="text-2xs text-slate-500 block truncate max-w-[200px]">
-                        {item.buyerName}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="font-mono font-semibold text-xs text-slate-900">
-                        ₹{(item.contractValue / 100000).toFixed(1)} Lakhs
-                      </div>
-                      <div className="text-2xs text-slate-400 font-mono">
-                        {item.biddersCount} bidder(s) • {item.submissionWindowDays}d window
-                      </div>
-                    </td>
-                    <td>
-                      <RiskBadge score={item.riskScore} level={item.riskLevel} />
-                    </td>
-                    <td>
-                      <div className="text-2xs text-slate-800 font-medium max-w-[220px] line-clamp-2">
-                        {item.primaryTrigger}
-                      </div>
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {item.redFlags.slice(0, 2).map(flag => (
-                          <span key={flag} className="text-2xs font-mono px-1 py-0.2 rounded bg-red-50 text-red-700 border border-red-200">
-                            {flag}
-                          </span>
-                        ))}
-                        {item.redFlags.length > 2 && (
-                          <span className="text-2xs font-mono text-slate-400">+{item.redFlags.length - 2}</span>
-                        )}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="text-xs font-medium text-slate-800">{item.assignedAuditorName}</div>
-                      <div className="text-2xs text-slate-400 font-mono">{item.lastUpdated}</div>
-                    </td>
-                    <td>
-                      <StatusBadge status={item.status} size="sm" />
-                    </td>
-                    <td>
-                      <Link
-                        href={`/investigations/${item.contractId}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-2xs font-bold text-white bg-navy-900 hover:bg-navy-800 rounded transition-colors shadow-2xs whitespace-nowrap"
-                      >
-                        <span>Investigate</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {tenders.map((item) => {
+                  const riskLevel = item.risk_band ? (item.risk_band.toUpperCase() as any) : 'LOW';
+                  return (
+                    <tr key={item.tender_id} className="hover:bg-slate-50/80">
+                      <td className="max-w-xs">
+                        <Link
+                          href={`/procurement/contracts/${item.tender_id}`}
+                          className="font-bold text-xs text-slate-900 hover:text-blue-700 block line-clamp-1"
+                        >
+                          {item.title}
+                        </Link>
+                        <span className="text-2xs text-slate-400 font-mono">{item.ocid}</span>
+                      </td>
+                      <td className="text-xs text-slate-700 max-w-xs truncate">
+                        {item.buyer_name || 'Procuring Authority'}
+                      </td>
+                      <td>
+                        <span className="text-2xs bg-slate-100 px-2 py-0.5 rounded text-slate-700">
+                          {item.category || 'Works'}
+                        </span>
+                      </td>
+                      <td className="font-mono text-xs font-bold text-slate-800">
+                        ₹{((item.estimated_value || 0) / 100000).toFixed(2)} L
+                      </td>
+                      <td>
+                        <RiskBadge score={Math.round(item.risk_score || 0)} level={riskLevel} size="sm" />
+                      </td>
+                      <td>
+                        <span className={`text-2xs font-semibold px-2 py-0.5 rounded ${
+                          item.risk_band === 'Critical' ? 'bg-red-100 text-red-800' :
+                          item.risk_band === 'High' ? 'bg-amber-100 text-amber-800' :
+                          item.risk_band === 'Medium' ? 'bg-blue-100 text-blue-800' :
+                          'bg-emerald-100 text-emerald-800'
+                        }`}>
+                          {item.risk_band || 'Low'}
+                        </span>
+                      </td>
+                      <td className="max-w-xs">
+                        <div className="flex flex-wrap gap-1">
+                          {(item.red_flags || []).slice(0, 2).map((flag) => (
+                            <span
+                              key={flag}
+                              className="text-3xs font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 truncate max-w-[160px]"
+                            >
+                              {flag}
+                            </span>
+                          ))}
+                          {(!item.red_flags || item.red_flags.length === 0) && (
+                            <span className="text-2xs text-slate-400 italic">Procedural baseline</span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <Link
+                          href={`/investigations/create-case?tender_id=${item.tender_id}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-2xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded transition-colors shadow-2xs"
+                        >
+                          <span>Open Case</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-        {/* Footer info */}
-        <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-2xs text-slate-500">
-          <span>Showing 1 to {filteredItems.length} of {filteredItems.length} entries</span>
-          <span>Data updated: Live local triage stream</span>
-        </div>
+        {/* Pagination Footer */}
+        {!isLoading && !isError && totalPages > 1 && (
+          <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+            <div>
+              Page <strong>{page}</strong> of <strong>{totalPages.toLocaleString()}</strong> ({total.toLocaleString()} notices)
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1}
+                className="px-3 py-1 bg-white border border-slate-300 rounded font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages}
+                className="px-3 py-1 bg-white border border-slate-300 rounded font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

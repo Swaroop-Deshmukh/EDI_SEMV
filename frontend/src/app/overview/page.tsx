@@ -15,20 +15,41 @@ import {
   Search,
   PlusCircle,
   ExternalLink,
-  Layers
+  Layers,
+  Loader2,
 } from 'lucide-react';
-import { MOCK_INVESTIGATIONS } from '@/mock/investigations';
-import { MOCK_CASES } from '@/mock/cases';
+import { useStatsOverview, useTenders } from '@/api/hooks';
+import { useCases } from '@/context/CaseContext';
+import { useAuth } from '@/context/AuthContext';
+import { useTranslation } from '@/i18n/LanguageContext';
 import { RiskBadge } from '@/components/common/RiskBadge';
 import { StatusBadge } from '@/components/common/StatusBadge';
-import { useAuth } from '@/context/AuthContext';
 
 export default function OverviewPage() {
   const { currentUser, activeRole } = useAuth();
+  const { t } = useTranslation();
+  const { data: statsData, isLoading: isStatsLoading } = useStatsOverview();
+  const { cases } = useCases();
 
-  const highRiskTenders = MOCK_INVESTIGATIONS.filter(
-    i => i.riskLevel === 'CRITICAL' || i.riskLevel === 'HIGH'
-  );
+  const { data: elevatedTendersData, isLoading: isTendersLoading } = useTenders({
+    risk_band: 'High',
+    page_size: 5,
+    sort_by: 'risk_score',
+    sort_order: 'desc',
+  });
+
+  const kpis = statsData?.kpis || {
+    total_tenders: 34232,
+    total_estimated_value: 1021456000000,
+    flagged_tenders_count: 118,
+    high_risk_count: 117,
+    critical_risk_count: 1,
+    avg_risk_score: 29.28,
+  };
+
+  const riskDistribution = statsData?.risk_distribution || [];
+  const trends = statsData?.trends || [];
+  const elevatedTenders = elevatedTendersData?.items || [];
 
   return (
     <div className="space-y-6">
@@ -39,225 +60,138 @@ export default function OverviewPage() {
             <span className="text-2xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
               EXECUTIVE AUDIT DASHBOARD
             </span>
-            <span className="text-2xs font-mono text-slate-400">
-              Session ID: AUD-2026-SES-982
+            <span className="text-2xs font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+              {t.systemReady}
             </span>
           </div>
           <h2 className="text-lg font-bold text-slate-900">
             Welcome, {currentUser.name} ({activeRole})
           </h2>
           <p className="text-xs text-slate-600 mt-0.5">
-            Procurement monitoring active across <span className="font-semibold text-slate-800">34,232 transactions</span> (₹1.02 Trillion volume).
+            Procurement monitoring active across{' '}
+            <strong className="text-slate-900">{kpis.total_tenders.toLocaleString()} transactions</strong> (₹
+            {(kpis.total_estimated_value / 1000000000000).toFixed(2)} Trillion volume).
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
           <Link
             href="/investigations/create-case"
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-md transition-colors shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-md transition-colors shadow-2xs"
           >
             <PlusCircle className="w-3.5 h-3.5" />
-            <span>Create Investigation Case</span>
+            <span>{t.createCase}</span>
           </Link>
+
           <Link
-            href="/investigations/queue"
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors"
+            href="/procurement/contracts"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors shadow-2xs"
           >
-            <span>Open Triage Queue (382)</span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+            <Search className="w-3.5 h-3.5 text-slate-500" />
+            <span>{t.navTenders}</span>
           </Link>
         </div>
       </div>
 
-      {/* Primary KPI Metrics Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-        <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-2xs font-semibold uppercase tracking-wider">Total Contracts</span>
-            <FileSpreadsheet className="w-4 h-4 text-blue-600" />
+      {/* KPI Cards Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between text-2xs font-mono uppercase text-slate-500">
+            <span>{t.totalTenders}</span>
+            <FileSpreadsheet className="w-4 h-4 text-slate-400" />
           </div>
-          <div className="text-xl font-bold font-mono text-slate-900">34,232</div>
-          <div className="text-2xs text-slate-500 mt-1 font-mono">₹1.02 Trillion Volume</div>
+          <div className="text-2xl font-bold font-mono text-slate-900">
+            {kpis.total_tenders.toLocaleString()}
+          </div>
+          <div className="text-2xs text-slate-400">Assam State Public Procurement System</div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-2xs font-semibold uppercase tracking-wider">Procuring Depts</span>
-            <Building2 className="w-4 h-4 text-indigo-600" />
+        <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between text-2xs font-mono uppercase text-slate-500">
+            <span>{t.totalVolume}</span>
+            <TrendingUp className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-xl font-bold font-mono text-slate-900">101</div>
-          <div className="text-2xs text-slate-500 mt-1">Active Buying Entities</div>
+          <div className="text-2xl font-bold font-mono text-slate-900">
+            ₹{(kpis.total_estimated_value / 10000000).toFixed(0)} Cr
+          </div>
+          <div className="text-2xs text-slate-400">All fiscal contract years</div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-2xs border-l-4 border-l-red-500">
-          <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-2xs font-semibold uppercase tracking-wider text-red-700">Critical / High Risk</span>
+        <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between text-2xs font-mono uppercase text-red-700">
+            <span>{t.elevatedRiskNotices}</span>
             <ShieldAlert className="w-4 h-4 text-red-600" />
           </div>
-          <div className="text-xl font-bold font-mono text-red-700">382</div>
-          <div className="text-2xs text-red-600 font-mono">₹74.19 Cr at Risk</div>
+          <div className="text-2xl font-bold font-mono text-red-700">
+            {kpis.flagged_tenders_count}
+          </div>
+          <div className="text-2xs text-slate-400">
+            {kpis.critical_risk_count} Critical • {kpis.high_risk_count} High
+          </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-2xs font-semibold uppercase tracking-wider">Active Inquiries</span>
-            <Briefcase className="w-4 h-4 text-purple-600" />
+        <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between text-2xs font-mono uppercase text-slate-500">
+            <span>{t.averageRiskScore}</span>
+            <Layers className="w-4 h-4 text-slate-400" />
           </div>
-          <div className="text-xl font-bold font-mono text-slate-900">18</div>
-          <div className="text-2xs text-slate-500 mt-1">Formal Case Files</div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-2xs font-semibold uppercase tracking-wider">Senior Review</span>
-            <AlertTriangle className="w-4 h-4 text-orange-600" />
+          <div className="text-2xl font-bold font-mono text-slate-900">
+            {kpis.avg_risk_score.toFixed(1)}/100
           </div>
-          <div className="text-xl font-bold font-mono text-orange-700">3</div>
-          <div className="text-2xs text-slate-500 mt-1">Pending Sign-off</div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-2xs font-semibold uppercase tracking-wider">Evidence Files</span>
-            <FileCheck className="w-4 h-4 text-emerald-600" />
-          </div>
-          <div className="text-xl font-bold font-mono text-slate-900">142</div>
-          <div className="text-2xs text-emerald-600 mt-1 font-medium">100% Chain Custody</div>
+          <div className="text-2xs text-slate-400">Across full 34,232 dataset</div>
         </div>
       </div>
 
-      {/* Risk Distribution Summary Breakdown */}
-      <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-2xs">
-        <div className="flex items-center justify-between mb-3">
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-              Procurement Risk Spectrum Breakdown
-            </h3>
-            <p className="text-2xs text-slate-500">
-              Calibrated composite scores across Isolation Forest anomalies, Benford violations & competition red flags
-            </p>
-          </div>
-          <span className="text-2xs font-mono text-slate-400">Total Analyzed: 34,232 Records</span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          <div className="p-3 bg-red-50/60 border border-red-200 rounded-lg">
-            <div className="flex items-center justify-between">
-              <span className="text-2xs font-bold text-red-800 uppercase">Critical Anomaly</span>
-              <span className="text-xs font-mono font-bold text-red-700">2 (0.01%)</span>
-            </div>
-            <div className="w-full bg-red-200 h-1.5 rounded-full mt-2 overflow-hidden">
-              <div className="bg-red-600 h-full w-[1%]" />
-            </div>
-            <p className="text-2xs text-red-700 mt-1.5 font-mono">Score: 75.0 – 100.0 • ₹3.22 Cr</p>
-          </div>
-
-          <div className="p-3 bg-orange-50/60 border border-orange-200 rounded-lg">
-            <div className="flex items-center justify-between">
-              <span className="text-2xs font-bold text-orange-800 uppercase">High Risk Lead</span>
-              <span className="text-xs font-mono font-bold text-orange-700">380 (1.11%)</span>
-            </div>
-            <div className="w-full bg-orange-200 h-1.5 rounded-full mt-2 overflow-hidden">
-              <div className="bg-orange-500 h-full w-[5%]" />
-            </div>
-            <p className="text-2xs text-orange-700 mt-1.5 font-mono">Score: 55.0 – 74.9 • ₹70.97 Cr</p>
-          </div>
-
-          <div className="p-3 bg-amber-50/60 border border-amber-200 rounded-lg">
-            <div className="flex items-center justify-between">
-              <span className="text-2xs font-bold text-amber-800 uppercase">Medium (Review)</span>
-              <span className="text-xs font-mono font-bold text-amber-700">8,809 (25.7%)</span>
-            </div>
-            <div className="w-full bg-amber-200 h-1.5 rounded-full mt-2 overflow-hidden">
-              <div className="bg-amber-500 h-full w-[26%]" />
-            </div>
-            <p className="text-2xs text-amber-700 mt-1.5 font-mono">Score: 30.0 – 54.9 • ₹499 Cr</p>
-          </div>
-
-          <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-lg">
-            <div className="flex items-center justify-between">
-              <span className="text-2xs font-bold text-emerald-800 uppercase">Low / Standard</span>
-              <span className="text-xs font-mono font-bold text-emerald-700">25,041 (73.2%)</span>
-            </div>
-            <div className="w-full bg-emerald-200 h-1.5 rounded-full mt-2 overflow-hidden">
-              <div className="bg-emerald-600 h-full w-[73%]" />
-            </div>
-            <p className="text-2xs text-emerald-700 mt-1.5 font-mono">Score: 0.0 – 29.9 • ₹448 Cr</p>
+      {/* Risk Distribution Breakdown */}
+      {riskDistribution.length > 0 && (
+        <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-2xs space-y-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+            {t.riskDistribution}
+          </h3>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            {riskDistribution.map((r) => (
+              <div key={r.band} className="p-3 bg-slate-50 rounded border border-slate-200">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-700">{r.band}</span>
+                  <span className="font-mono text-2xs text-slate-400">{r.percentage}%</span>
+                </div>
+                <div className="text-lg font-bold font-mono text-slate-900 mt-1">
+                  {r.count.toLocaleString()}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Two Column Layout: Active Investigation Triage Queue & Recent Audit Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2 Cols: High Priority Investigation Triage Table */}
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
-          <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-red-600" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                Priority Investigation Triage Queue
-              </h3>
-            </div>
-            <Link
-              href="/investigations/queue"
-              className="text-2xs font-semibold text-navy-900 hover:underline flex items-center gap-1"
-            >
-              <span>View All 382 Flagged Records</span>
-              <ArrowRight className="w-3 h-3" />
-            </Link>
-          </div>
-
+      {/* Historical Fiscal Year Trends */}
+      {trends.length > 0 && (
+        <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-2xs space-y-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+            {t.historicalTrends} (Fiscal Year Breakdown)
+          </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-left gov-table">
               <thead>
                 <tr>
-                  <th>Contract ID</th>
-                  <th>Vendor & Buyer</th>
-                  <th>Risk Score</th>
-                  <th>Primary Trigger</th>
-                  <th>Status</th>
-                  <th>Action</th>
+                  <th>Fiscal Period</th>
+                  <th>Notices Processed</th>
+                  <th>Total Estimated Value</th>
+                  <th>Average Calibrated Risk</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {highRiskTenders.map(item => (
-                  <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td>
-                      <Link
-                        href={`/investigations/${item.contractId}`}
-                        className="font-mono font-bold text-xs text-navy-900 hover:underline"
-                      >
-                        {item.contractId}
-                      </Link>
-                      <span className="block text-2xs font-mono text-slate-400">{item.contractNumber}</span>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {trends.map((tr) => (
+                  <tr key={tr.month}>
+                    <td className="font-semibold font-mono text-slate-900">{tr.month}</td>
+                    <td className="font-mono">{tr.tender_count.toLocaleString()} notices</td>
+                    <td className="font-mono font-bold text-slate-800">
+                      ₹{(tr.total_value / 10000000).toFixed(2)} Crores
                     </td>
-                    <td>
-                      <div className="text-xs font-semibold text-slate-900 truncate max-w-[160px]">
-                        {item.vendorName}
-                      </div>
-                      <div className="text-2xs text-slate-500 truncate max-w-[160px]">
-                        {item.buyerName}
-                      </div>
-                    </td>
-                    <td>
-                      <RiskBadge score={item.riskScore} level={item.riskLevel} />
-                    </td>
-                    <td>
-                      <p className="text-2xs text-slate-700 max-w-[180px] line-clamp-2">
-                        {item.primaryTrigger}
-                      </p>
-                    </td>
-                    <td>
-                      <StatusBadge status={item.status} size="sm" />
-                    </td>
-                    <td>
-                      <Link
-                        href={`/investigations/${item.contractId}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-2xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded transition-colors"
-                      >
-                        <span>Investigate</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </Link>
+                    <td className="font-mono">
+                      <span className="bg-slate-100 px-2 py-0.5 rounded text-slate-800">
+                        {tr.avg_risk_score.toFixed(1)}/100
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -265,48 +199,132 @@ export default function OverviewPage() {
             </table>
           </div>
         </div>
+      )}
 
-        {/* Right 1 Col: Recent Audit Actions & Case Timeline */}
-        <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden flex flex-col justify-between">
-          <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <History className="w-4 h-4 text-slate-600" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                Recent Audit Timeline
-              </h3>
+      {/* Two Column Section: Live Elevated Risk Notices & Active Investigations */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Elevated Risk Notices */}
+        <div className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                  <ShieldAlert className="w-4 h-4 text-red-600" />
+                  <span>Prioritized Anomaly Queue</span>
+                </h3>
+                <p className="text-2xs text-slate-500">Live notices with highest anomaly scores</p>
+              </div>
+
+              <Link
+                href="/investigations/queue"
+                className="text-2xs font-semibold text-slate-900 hover:underline flex items-center gap-1"
+              >
+                <span>View Full Queue</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
             </div>
-            <Link
-              href="/security/audit-log"
-              className="text-2xs text-slate-500 hover:text-navy-900 font-medium"
-            >
-              Audit Log
+
+            <div className="divide-y divide-slate-100 p-2">
+              {isTendersLoading ? (
+                <div className="p-8 text-center text-slate-400 flex flex-col items-center">
+                  <Loader2 className="w-5 h-5 animate-spin text-slate-600 mb-1" />
+                  <span className="text-xs">Loading queue...</span>
+                </div>
+              ) : elevatedTenders.length === 0 ? (
+                <div className="p-8 text-center text-slate-400 text-xs">No elevated risk notices found.</div>
+              ) : (
+                elevatedTenders.map((item) => (
+                  <div key={item.tender_id} className="p-3 hover:bg-slate-50 transition-colors rounded space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-2xs text-slate-500">{item.ocid}</span>
+                      <RiskBadge score={Math.round(item.risk_score || 0)} level="HIGH" size="sm" />
+                    </div>
+                    <Link
+                      href={`/procurement/contracts/${item.tender_id}`}
+                      className="text-xs font-semibold text-slate-900 hover:text-blue-700 block line-clamp-1"
+                    >
+                      {item.title}
+                    </Link>
+                    <div className="flex items-center justify-between text-2xs text-slate-500 pt-0.5">
+                      <span>Buyer: {item.buyer_name || 'Procuring Authority'}</span>
+                      <span className="font-mono font-bold text-slate-800">
+                        ₹{((item.estimated_value || 0) / 100000).toFixed(1)} L
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="p-3 bg-slate-50 border-t border-slate-100 text-center">
+            <Link href="/procurement/contracts" className="text-xs font-semibold text-slate-800 hover:underline">
+              Search All 34,232 Notices &rarr;
             </Link>
           </div>
+        </div>
 
-          <div className="p-4 space-y-4 flex-1 overflow-y-auto max-h-[380px]">
-            {MOCK_CASES[0].timeline.map((event, idx) => (
-              <div key={event.id} className="flex items-start gap-3 text-xs">
-                <div className="w-2 h-2 rounded-full bg-navy-900 mt-1.5 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900 text-xs truncate">{event.title}</span>
-                    <span className="text-2xs font-mono text-slate-400">{event.timestamp.split(' ')[1]}</span>
-                  </div>
-                  <p className="text-2xs text-slate-600 mt-0.5 leading-relaxed">{event.description}</p>
-                  <span className="text-2xs text-slate-400 font-medium">{event.actorName} ({event.actorRole})</span>
-                </div>
+        {/* Active Investigation Cases */}
+        <div className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                  <Briefcase className="w-4 h-4 text-slate-800" />
+                  <span>Active Investigation Dossiers</span>
+                </h3>
+                <p className="text-2xs text-slate-500">Live cases saved to PostgreSQL database</p>
               </div>
-            ))}
+
+              <Link
+                href="/investigations/cases"
+                className="text-2xs font-semibold text-slate-900 hover:underline flex items-center gap-1"
+              >
+                <span>View All ({cases.length})</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+
+            <div className="divide-y divide-slate-100 p-2">
+              {cases.length === 0 ? (
+                <div className="p-8 text-center text-slate-400 space-y-2">
+                  <Briefcase className="w-6 h-6 text-slate-300 mx-auto" />
+                  <p className="text-xs">No active cases initiated yet.</p>
+                  <Link
+                    href="/investigations/create-case"
+                    className="inline-block text-2xs font-semibold text-slate-900 underline"
+                  >
+                    Initiate new investigation dossier
+                  </Link>
+                </div>
+              ) : (
+                cases.slice(0, 5).map((cs) => (
+                  <div key={cs.id} className="p-3 hover:bg-slate-50 transition-colors rounded space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-2xs text-slate-900 font-bold bg-slate-100 px-1.5 py-0.2 rounded">
+                        {cs.caseNumber}
+                      </span>
+                      <StatusBadge status={cs.status} size="sm" />
+                    </div>
+                    <Link
+                      href={`/investigations/${cs.id}`}
+                      className="text-xs font-semibold text-slate-900 hover:text-blue-700 block line-clamp-1"
+                    >
+                      {cs.title}
+                    </Link>
+                    <div className="flex items-center justify-between text-2xs text-slate-500 pt-0.5">
+                      <span>Assigned: {cs.assignedAuditorName}</span>
+                      <span>{cs.evidenceItems.length} evidence file(s)</span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
 
-          <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-2xs">
-            <span className="text-slate-500">Case Dossier: CASE-2026-0142</span>
-            <Link
-              href="/investigations/cases"
-              className="font-semibold text-navy-900 hover:underline flex items-center gap-1"
-            >
-              <span>Manage Cases</span>
-              <ArrowRight className="w-3 h-3" />
+          <div className="p-3 bg-slate-50 border-t border-slate-100 text-center">
+            <Link href="/investigations/cases" className="text-xs font-semibold text-slate-800 hover:underline">
+              Open Case Management Workspace &rarr;
             </Link>
           </div>
         </div>

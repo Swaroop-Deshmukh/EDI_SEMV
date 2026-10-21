@@ -1,206 +1,174 @@
 'use client';
 
-import React, { createContext, useContext, useState } from 'react';
-import { InvestigationCase, CaseStatus, CaseEvidenceItem, CaseNote, CaseTimelineEvent, MOCK_CASES } from '@/mock/cases';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from '@/api/client';
+import { InvestigationResponse, InvestigationStatus, InvestigationPriority } from '@/api/types';
+import { mapInvestigationToCase } from '@/utils/adapters';
+import { InvestigationCase, CaseStatus, CaseEvidenceItem, CaseNote } from '@/types';
 import { useAuth } from './AuthContext';
 
 interface CaseContextType {
   cases: InvestigationCase[];
+  isLoading: boolean;
+  error: Error | null;
   getCaseById: (id: string) => InvestigationCase | undefined;
   getCaseByContractId: (contractId: string) => InvestigationCase | undefined;
-  createCase: (newCase: Partial<InvestigationCase>) => InvestigationCase;
-  updateCaseStatus: (caseId: string, status: CaseStatus, note?: string) => void;
-  addNote: (caseId: string, content: string, isConfidential?: boolean) => void;
-  addEvidence: (caseId: string, evidence: Omit<CaseEvidenceItem, 'id' | 'addedBy' | 'addedAt'>) => void;
+  createCase: (newCase: Partial<InvestigationCase>) => Promise<InvestigationCase>;
+  updateCaseStatus: (caseId: string, status: CaseStatus, note?: string) => Promise<void>;
+  addNote: (caseId: string, content: string, isConfidential?: boolean) => Promise<void>;
+  addEvidence: (caseId: string, evidence: Omit<CaseEvidenceItem, 'id' | 'addedBy' | 'addedAt'>) => Promise<void>;
+  refreshCases: () => void;
 }
 
 const CaseContext = createContext<CaseContextType | undefined>(undefined);
 
 export const CaseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [cases, setCases] = useState<InvestigationCase[]>(MOCK_CASES);
+  const queryClient = useQueryClient();
   const { currentUser } = useAuth();
 
-  const getCaseById = (id: string) => {
-    return cases.find(c => c.id === id || c.caseNumber === id);
-  };
+  const {
+    data: apiResponse,
+    isLoading,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ['investigations'],
+    queryFn: () => apiClient.getInvestigations({ page_size: 100 }),
+    staleTime: 5000,
+  });
 
-  const getCaseByContractId = (contractId: string) => {
-    return cases.find(c => c.primaryContractId === contractId);
-  };
+  // Map backend responses to domain cases
+  const cases: InvestigationCase[] = React.useMemo(() => {
+    if (!apiResponse?.items) return [];
+    return apiResponse.items.map(mapInvestigationToCase);
+  }, [apiResponse]);
 
-  const createCase = (data: Partial<InvestigationCase>): InvestigationCase => {
-    const caseId = `CASE-2026-${String(cases.length + 143).padStart(4, '0')}`;
-    const nowStr = new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
+  const getCaseById = useCallback(
+    (id: string) => {
+      if (!id) return undefined;
+      const lower = id.toLowerCase();
+      return cases.find(
+        (c) =>
+          c.id.toLowerCase() === lower ||
+          c.caseNumber.toLowerCase() === lower ||
+          c.primaryContractId.toLowerCase() === lower ||
+          c.primaryContractNumber.toLowerCase() === lower
+      );
+    },
+    [cases]
+  );
 
-    const created: InvestigationCase = {
-      id: caseId,
-      caseNumber: caseId,
-      title: data.title || `Investigation regarding Contract ${data.primaryContractId}`,
-      primaryContractId: data.primaryContractId || 'C-UNKNOWN',
-      primaryContractNumber: data.primaryContractNumber || 'GEM/2026/C-UNKNOWN',
-      vendorId: data.vendorId || 'V-UNKNOWN',
-      vendorName: data.vendorName || 'Unknown Vendor',
-      buyerName: data.buyerName || 'Department of Public Works',
-      riskScore: data.riskScore || 75,
-      priority: (data.riskScore && data.riskScore >= 75) ? 'CRITICAL' : 'HIGH',
-      status: 'NEW',
-      assignedAuditorId: currentUser.id,
-      assignedAuditorName: currentUser.name,
-      assignedAuditorRole: currentUser.role,
-      createdAt: nowStr,
-      lastUpdatedAt: nowStr,
+  const getCaseByContractId = useCallback(
+    (contractId: string) => {
+      if (!contractId) return undefined;
+      const lower = contractId.toLowerCase();
+      return cases.find(
+        (c) =>
+          c.primaryContractId.toLowerCase() === lower ||
+          c.primaryContractNumber.toLowerCase() === lower
+      );
+    },
+    [cases]
+  );
+
+  // Mutations
+  const createCase = async (data: Partial<InvestigationCase>): Promise<InvestigationCase> => {
+    // Map status/priority
+    let priority: InvestigationPriority = 'Medium';
+    if (data.priority === 'CRITICAL' || data.priority === 'Critical' || data.priority === 'URGENT' || data.priority === 'Urgent') {
+      priority = 'Urgent';
+    } else if (data.priority === 'HIGH' || data.priority === 'High') {
+      priority = 'High';
+    } else if (data.priority === 'LOW' || data.priority === 'Low') {
+      priority = 'Low';
+    }
+
+    const tenderId = data.primaryContractId || data.primaryContractNumber || 'T-UNASSIGNED';
+
+    const res = await apiClient.createInvestigation({
+      tender_id: tenderId,
+      title: data.title || `Investigation regarding Notice ${tenderId}`,
+      priority,
       summary: data.summary || 'Formal inquiry initiated by auditor based on detected procurement anomalies.',
-      evidenceItems: data.evidenceItems || [],
-      notes: [
-        {
-          id: `NOTE-${Date.now()}`,
-          authorName: currentUser.name,
-          authorRole: currentUser.role,
-          timestamp: nowStr,
-          content: 'Case initiated in investigation workspace.',
-          isConfidential: false
-        }
-      ],
-      timeline: [
-        {
-          id: `TL-${Date.now()}`,
-          timestamp: nowStr,
-          title: 'Case Created',
-          description: `Case dossier initiated for Contract ${data.primaryContractId} by ${currentUser.name}.`,
-          actorName: currentUser.name,
-          actorRole: currentUser.role,
-          type: 'CREATION'
-        }
-      ],
-      recommendedAction: data.recommendedAction || 'Collect supporting vouchers and verify competitive bid submissions.'
-    };
+    });
 
-    setCases(prev => [created, ...prev]);
-    return created;
+    // Invalidate and refetch immediately
+    await queryClient.invalidateQueries({ queryKey: ['investigations'] });
+    return mapInvestigationToCase(res);
   };
 
-  const updateCaseStatus = (caseId: string, status: CaseStatus, noteContent?: string) => {
-    const nowStr = new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
-    setCases(prev =>
-      prev.map(c => {
-        if (c.id !== caseId && c.caseNumber !== caseId) return c;
+  const updateCaseStatus = async (caseId: string, status: CaseStatus, noteContent?: string) => {
+    // Resolve true backend ID
+    const targetCase = getCaseById(caseId);
+    const backendId = targetCase?.id || caseId;
 
-        const updatedTimeline: CaseTimelineEvent[] = [
-          ...c.timeline,
-          {
-            id: `TL-${Date.now()}`,
-            timestamp: nowStr,
-            title: `Status Changed to ${status.replace(/_/g, ' ')}`,
-            description: noteContent || `Status updated by ${currentUser.name} (${currentUser.role}).`,
-            actorName: currentUser.name,
-            actorRole: currentUser.role,
-            type: status === 'SENIOR_REVIEW' || status === 'ESCALATED' ? 'ESCALATION' : 'STATUS_CHANGE'
-          }
-        ];
+    let apiStatus: InvestigationStatus = 'Open';
+    if (status === 'UNDER_REVIEW' || status === 'Under Review') apiStatus = 'Under Review';
+    else if (status === 'ESCALATED' || status === 'Escalated' || status === 'SENIOR_REVIEW') apiStatus = 'Escalated';
+    else if (status === 'CLOSED' || status === 'RESOLVED' || status === 'Closed') apiStatus = 'Closed';
 
-        const updatedNotes: CaseNote[] = noteContent
-          ? [
-              ...c.notes,
-              {
-                id: `NOTE-${Date.now()}`,
-                authorName: currentUser.name,
-                authorRole: currentUser.role,
-                timestamp: nowStr,
-                content: noteContent,
-                isConfidential: status === 'SENIOR_REVIEW'
-              }
-            ]
-          : c.notes;
+    await apiClient.updateInvestigation(backendId, {
+      status: apiStatus,
+      finding_summary: noteContent || `Status transitioned to ${apiStatus} by ${currentUser.name}.`,
+    });
 
-        return {
-          ...c,
-          status,
-          lastUpdatedAt: nowStr,
-          timeline: updatedTimeline,
-          notes: updatedNotes
-        };
-      })
-    );
+    if (noteContent) {
+      try {
+        await apiClient.addInvestigationNote(backendId, {
+          content: noteContent,
+          author_name: currentUser.name,
+        });
+      } catch (err) {
+        console.warn('Note attachment alongside status change omitted:', err);
+      }
+    }
+
+    await queryClient.invalidateQueries({ queryKey: ['investigations'] });
+    await queryClient.invalidateQueries({ queryKey: ['investigation', backendId] });
   };
 
-  const addNote = (caseId: string, content: string, isConfidential: boolean = false) => {
-    const nowStr = new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
-    const newNote: CaseNote = {
-      id: `NOTE-${Date.now()}`,
-      authorName: currentUser.name,
-      authorRole: currentUser.role,
-      timestamp: nowStr,
+  const addNote = async (caseId: string, content: string) => {
+    const targetCase = getCaseById(caseId);
+    const backendId = targetCase?.id || caseId;
+
+    await apiClient.addInvestigationNote(backendId, {
       content,
-      isConfidential
-    };
+      author_name: currentUser.name,
+    });
 
-    setCases(prev =>
-      prev.map(c => {
-        if (c.id !== caseId && c.caseNumber !== caseId) return c;
-        return {
-          ...c,
-          lastUpdatedAt: nowStr,
-          notes: [...c.notes, newNote],
-          timeline: [
-            ...c.timeline,
-            {
-              id: `TL-${Date.now()}`,
-              timestamp: nowStr,
-              title: 'Auditor Note Added',
-              description: `Note added by ${currentUser.name}.`,
-              actorName: currentUser.name,
-              actorRole: currentUser.role,
-              type: 'NOTE'
-            }
-          ]
-        };
-      })
-    );
+    await queryClient.invalidateQueries({ queryKey: ['investigations'] });
+    await queryClient.invalidateQueries({ queryKey: ['investigation', backendId] });
   };
 
-  const addEvidence = (caseId: string, evidenceData: Omit<CaseEvidenceItem, 'id' | 'addedBy' | 'addedAt'>) => {
-    const nowStr = new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
-    const newEvidence: CaseEvidenceItem = {
-      ...evidenceData,
-      id: `EV-${Date.now()}`,
-      addedBy: currentUser.name,
-      addedAt: nowStr
-    };
+  const addEvidence = async (caseId: string, evidence: Omit<CaseEvidenceItem, 'id' | 'addedBy' | 'addedAt'>) => {
+    const targetCase = getCaseById(caseId);
+    const backendId = targetCase?.id || caseId;
 
-    setCases(prev =>
-      prev.map(c => {
-        if (c.id !== caseId && c.caseNumber !== caseId) return c;
-        return {
-          ...c,
-          lastUpdatedAt: nowStr,
-          evidenceItems: [...c.evidenceItems, newEvidence],
-          timeline: [
-            ...c.timeline,
-            {
-              id: `TL-${Date.now()}`,
-              timestamp: nowStr,
-              title: 'Evidence Item Added',
-              description: `Added "${evidenceData.title}" to Case Evidence Locker.`,
-              actorName: currentUser.name,
-              actorRole: currentUser.role,
-              type: 'EVIDENCE'
-            }
-          ]
-        };
-      })
-    );
+    await apiClient.addInvestigationEvidence(backendId, {
+      title: evidence.title,
+      evidence_type: evidence.type,
+      description: evidence.summary,
+      file_url: evidence.fileUrl,
+    });
+
+    await queryClient.invalidateQueries({ queryKey: ['investigations'] });
+    await queryClient.invalidateQueries({ queryKey: ['investigation', backendId] });
   };
 
   return (
     <CaseContext.Provider
       value={{
         cases,
+        isLoading,
+        error: error as Error | null,
         getCaseById,
         getCaseByContractId,
         createCase,
         updateCaseStatus,
         addNote,
-        addEvidence
+        addEvidence,
+        refreshCases: () => refetch(),
       }}
     >
       {children}
@@ -208,8 +176,10 @@ export const CaseProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 };
 
-export const useCase = () => {
+export const useCases = () => {
   const context = useContext(CaseContext);
-  if (!context) throw new Error('useCase must be used within a CaseProvider');
+  if (!context) {
+    throw new Error('useCases must be used within a CaseProvider');
+  }
   return context;
 };

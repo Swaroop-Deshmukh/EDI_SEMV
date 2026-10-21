@@ -18,7 +18,7 @@ import {
   KeyRound
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { UserRole, MOCK_USERS } from '@/mock/auth';
+import { UserRole, SYSTEM_USERS } from '@/types';
 
 export default function LoginPage() {
   const router = useRouter();

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { User, UserRole, MOCK_USERS, CURRENT_USER } from '@/mock/auth';
+import { User, UserRole, SYSTEM_USERS, DEFAULT_USER } from '@/types';
 
 interface AuthContextType {
   currentUser: User;
@@ -15,32 +15,28 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [currentUser, setCurrentUser] = useState<User>(CURRENT_USER);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [currentUser, setCurrentUser] = useState<User>(DEFAULT_USER);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
 
   useEffect(() => {
     // Check saved session in localStorage
-    const savedAuth = localStorage.getItem('gov_auditor_auth');
     const savedRole = localStorage.getItem('gov_auditor_role') as UserRole | null;
     const savedUserId = localStorage.getItem('gov_auditor_user_id');
 
-    if (savedAuth === 'true') {
-      let match: User | undefined;
-      if (savedUserId) {
-        match = MOCK_USERS.find(u => u.id === savedUserId || u.employeeId === savedUserId);
-      }
-      if (!match && savedRole) {
-        match = MOCK_USERS.find(u => u.role === savedRole);
-      }
-      if (match) {
-        setCurrentUser(match);
-        setIsAuthenticated(true);
-      }
+    let match: User | undefined;
+    if (savedUserId) {
+      match = SYSTEM_USERS.find(u => u.id === savedUserId || u.employeeId === savedUserId);
+    }
+    if (!match && savedRole) {
+      match = SYSTEM_USERS.find(u => u.role === savedRole);
+    }
+    if (match) {
+      setCurrentUser(match);
     }
   }, []);
 
   const switchRole = (role: UserRole) => {
-    const match = MOCK_USERS.find(u => u.role === role);
+    const match = SYSTEM_USERS.find(u => u.role === role);
     if (match) {
       setCurrentUser(match);
       localStorage.setItem('gov_auditor_role', role);
@@ -50,19 +46,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = (idOrEmail: string, role?: UserRole) => {
     const query = idOrEmail.trim().toLowerCase();
-    let match = MOCK_USERS.find(u =>
+    let match = SYSTEM_USERS.find(u =>
       u.employeeId.toLowerCase() === query ||
       u.email.toLowerCase() === query ||
       u.name.toLowerCase().includes(query)
     );
 
     if (!match && role) {
-      match = MOCK_USERS.find(u => u.role === role);
+      match = SYSTEM_USERS.find(u => u.role === role);
     }
 
     if (!match) {
-      // Default to selected role or senior auditor
-      match = role ? MOCK_USERS.find(u => u.role === role) || CURRENT_USER : CURRENT_USER;
+      match = role ? SYSTEM_USERS.find(u => u.role === role) || DEFAULT_USER : DEFAULT_USER;
     }
 
     setCurrentUser(match);
@@ -98,6 +93,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
-  if (!context) throw new Error('useAuth must be used within an AuthProvider');
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
   return context;
 };

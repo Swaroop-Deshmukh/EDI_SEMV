@@ -6,6 +6,7 @@ import { Settings, Save } from 'lucide-react';
 export default function SettingsPage() {
   const [threshold, setThreshold] = useState('5000000');
   const [minWindow, setMinWindow] = useState('7');
+  const [savedMessage, setSavedMessage] = useState(false);
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -46,10 +47,18 @@ export default function SettingsPage() {
           />
         </div>
 
-        <div className="pt-3 border-t border-slate-100 flex justify-end">
+        <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+          {savedMessage ? (
+            <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200">
+              Settings saved locally!
+            </span>
+          ) : <span />}
           <button
-            onClick={() => alert('Settings saved locally!')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-navy-900 hover:bg-navy-800 rounded-md transition-colors"
+            onClick={() => {
+              setSavedMessage(true);
+              setTimeout(() => setSavedMessage(false), 3000);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-md transition-colors shadow-2xs"
           >
             <Save className="w-3.5 h-3.5" />
             <span>Save Configuration</span>

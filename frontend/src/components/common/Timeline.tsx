@@ -1,5 +1,5 @@
 import React from 'react';
-import { CaseTimelineEvent } from '@/mock/cases';
+import { CaseTimelineEvent } from '@/types';
 import { FileText, ShieldAlert, ArrowUpRight, CheckCircle2, MessageSquare, PlusCircle } from 'lucide-react';
 
 interface TimelineProps {

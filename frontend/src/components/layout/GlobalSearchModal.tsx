@@ -1,9 +1,18 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, X, FileText, Building2, Briefcase, FileCheck, ArrowRight, CornerDownLeft } from 'lucide-react';
-import { performGlobalSearch, GlobalSearchResult } from '@/mock';
+import { Search, X, FileText, Building2, Briefcase, ArrowRight, Loader2 } from 'lucide-react';
+import { apiClient } from '@/api/client';
 import Link from 'next/link';
+
+export interface GlobalSearchResult {
+  id: string;
+  type: 'CONTRACT' | 'BUYER' | 'CASE';
+  title: string;
+  subtitle: string;
+  link: string;
+  riskBadge?: string;
+}
 
 interface GlobalSearchModalProps {
   isOpen: boolean;
@@ -13,6 +22,7 @@ interface GlobalSearchModalProps {
 export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, onClose }) => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<GlobalSearchResult[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -25,8 +35,58 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
   }, [isOpen]);
 
   useEffect(() => {
-    const res = performGlobalSearch(query);
-    setResults(res);
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setResults([]);
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const [tendersRes, buyersRes] = await Promise.allSettled([
+          apiClient.getTenders({ search: trimmed, page_size: 5 }),
+          apiClient.getBuyers({ search: trimmed, page_size: 3 }),
+        ]);
+
+        const mapped: GlobalSearchResult[] = [];
+
+        if (tendersRes.status === 'fulfilled' && tendersRes.value?.items) {
+          for (const t of tendersRes.value.items) {
+            mapped.push({
+              id: t.tender_id,
+              type: 'CONTRACT',
+              title: t.title || t.ocid,
+              subtitle: `OCID: ${t.ocid} • Buyer: ${t.buyer_name || 'Procuring Dept'} • ₹${((t.estimated_value || 0) / 100000).toFixed(1)} L`,
+              link: `/procurement/contracts/${t.tender_id}`,
+              riskBadge: t.risk_band || undefined,
+            });
+          }
+        }
+
+        if (buyersRes.status === 'fulfilled' && buyersRes.value?.items) {
+          for (const b of buyersRes.value.items) {
+            mapped.push({
+              id: b.buyer_id,
+              type: 'BUYER',
+              title: b.name,
+              subtitle: `${b.total_tenders} tenders • Total Value: ₹${(b.total_estimated_value / 10000000).toFixed(2)} Cr`,
+              link: `/entities/buyers`,
+              riskBadge: b.high_risk_tenders > 0 ? `${b.high_risk_tenders} Elevated` : undefined,
+            });
+          }
+        }
+
+        setResults(mapped);
+      } catch (err) {
+        console.error('Global search error:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
   }, [query]);
 
   if (!isOpen) return null;
@@ -34,41 +94,44 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
   const getResultIcon = (type: GlobalSearchResult['type']) => {
     switch (type) {
       case 'CONTRACT':
-        return <FileText className="w-4 h-4 text-blue-600" />;
-      case 'VENDOR':
-        return <Building2 className="w-4 h-4 text-indigo-600" />;
+        return <FileText className="w-4 h-4 text-blue-600" aria-hidden="true" />;
+      case 'BUYER':
+        return <Building2 className="w-4 h-4 text-emerald-600" aria-hidden="true" />;
       case 'CASE':
-        return <Briefcase className="w-4 h-4 text-red-600" />;
-      case 'DOCUMENT':
-        return <FileCheck className="w-4 h-4 text-emerald-600" />;
+        return <Briefcase className="w-4 h-4 text-amber-600" aria-hidden="true" />;
       default:
-        return <Search className="w-4 h-4 text-slate-500" />;
+        return <Search className="w-4 h-4 text-slate-500" aria-hidden="true" />;
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-slate-950/60 backdrop-blur-xs">
-      <div
-        className="w-full max-w-2xl bg-white rounded-lg shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[80vh] animate-in fade-in zoom-in-95 duration-100"
-        role="dialog"
-      >
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-slate-950/60 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Global Search"
+    >
+      <div className="w-full max-w-2xl bg-white rounded-lg shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[80vh] animate-in fade-in zoom-in-95 duration-100">
         {/* Search Input Bar */}
         <div className="flex items-center px-4 py-3 border-b border-slate-200 bg-slate-50">
-          <Search className="w-5 h-5 text-slate-400 mr-3 shrink-0" />
+          <Search className="w-5 h-5 text-slate-400 mr-3 shrink-0" aria-hidden="true" />
           <input
             ref={inputRef}
             type="text"
             value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder="Search contracts (e.g. C-1042), vendors (ABC Supplies), cases, or PAN/GSTIN..."
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search tender notices, OCIDs, or procuring authorities..."
             className="w-full text-sm bg-transparent border-none focus:outline-hidden text-slate-900 placeholder:text-slate-400"
+            aria-label="Search query"
           />
+          {isLoading && <Loader2 className="w-4 h-4 animate-spin text-slate-400 mr-2" aria-hidden="true" />}
           {query && (
             <button
               onClick={() => setQuery('')}
+              aria-label="Clear search query"
               className="p-1 hover:bg-slate-200 rounded text-slate-400 mr-2"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
           <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 text-2xs font-mono bg-slate-200 text-slate-600 rounded border border-slate-300">
@@ -81,10 +144,10 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
           {query.trim().length === 0 ? (
             <div className="py-10 px-4 text-center">
               <p className="text-xs text-slate-500">
-                Type a contract number, vendor name, director DIN, or case identifier to search across the entire audit database.
+                Type an OCID, tender title, keyword, or procuring entity to search across all 34,232 live records.
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
-                {['C-1042', 'ABC Supplies', 'CASE-2026-0142', 'Apex Infra', 'DOC-8841'].map(suggest => (
+                {['Works', 'Medical', 'Bridge', 'Water', 'PWD'].map((suggest) => (
                   <button
                     key={suggest}
                     onClick={() => setQuery(suggest)}
@@ -95,12 +158,12 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
                 ))}
               </div>
             </div>
-          ) : results.length === 0 ? (
+          ) : results.length === 0 && !isLoading ? (
             <div className="py-10 text-center text-xs text-slate-500">
-              No matching procurement entities found for <span className="font-semibold text-slate-700">"{query}"</span>.
+              No matching records found for &ldquo;<span className="font-semibold text-slate-700">{query}</span>&rdquo;.
             </div>
           ) : (
-            results.map(res => (
+            results.map((res) => (
               <Link
                 key={res.id + res.type}
                 href={res.link}
@@ -108,43 +171,29 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
                 className="flex items-center justify-between p-3 rounded-md hover:bg-slate-50 transition-colors group"
               >
                 <div className="flex items-start gap-3 min-w-0">
-                  <div className="mt-0.5 p-1.5 bg-slate-100 rounded group-hover:bg-white group-hover:shadow-2xs transition-all">
+                  <div className="p-2 rounded bg-slate-100 border border-slate-200 mt-0.5 shrink-0">
                     {getResultIcon(res.type)}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-900 group-hover:text-navy-900 transition-colors truncate">
+                      <span className="text-xs font-semibold text-slate-900 group-hover:text-blue-700 transition-colors line-clamp-1">
                         {res.title}
                       </span>
-                      <span className="text-2xs font-medium px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 uppercase">
-                        {res.type}
-                      </span>
+                      {res.riskBadge && (
+                        <span className="text-3xs font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+                          {res.riskBadge}
+                        </span>
+                      )}
                     </div>
-                    <p className="text-2xs text-slate-500 mt-0.5 truncate">{res.subtitle}</p>
+                    <p className="text-2xs text-slate-500 mt-0.5 line-clamp-1">
+                      {res.subtitle}
+                    </p>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-2 shrink-0 ml-4">
-                  {res.riskScore !== undefined && res.riskScore >= 70 && (
-                    <span className="text-2xs font-bold font-mono px-2 py-0.5 bg-red-50 text-red-700 rounded border border-red-200">
-                      Risk {res.riskScore}
-                    </span>
-                  )}
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-navy-900 group-hover:translate-x-0.5 transition-all" />
-                </div>
+                <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 transition-colors shrink-0 ml-2" aria-hidden="true" />
               </Link>
             ))
           )}
-        </div>
-
-        {/* Footer */}
-        <div className="px-4 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-2xs text-slate-500">
-          <span>Search scope: Tenders, Contracts, Vendors, Cases, OCR Documents</span>
-          <div className="flex items-center gap-1">
-            <span>Press</span>
-            <CornerDownLeft className="w-3 h-3 text-slate-400 inline" />
-            <span>to open</span>
-          </div>
         </div>
       </div>
     </div>

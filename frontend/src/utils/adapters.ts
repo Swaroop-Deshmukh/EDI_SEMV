@@ -1,0 +1,142 @@
+import { TenderListItem, TenderDetail, InvestigationResponse } from '@/api/types';
+import { Contract, InvestigationCase, CaseEvidenceItem, CaseNote, CaseTimelineEvent, CaseStatus } from '@/types';
+
+export function mapTenderToContract(t: TenderListItem | TenderDetail): Contract {
+  const tenderId = String(t.tender_id || '');
+  const ocid = t.ocid || t.source_tender_id || tenderId;
+  const isDetail = 'description' in t;
+  const detail = isDetail ? (t as TenderDetail) : null;
+
+  return {
+    id: tenderId,
+    contractNumber: ocid,
+    title: t.title || 'Untitled Tender Notice',
+    vendorId: 'N/A',
+    vendorName: 'Direct Tender Awardees',
+    buyerId: t.buyer_id || 'N/A',
+    buyerName: t.buyer_name || 'Assam State Procurement Department',
+    department: t.buyer_name || 'Procuring Authority',
+    contractValue: Number(t.estimated_value) || 0,
+    currency: 'INR',
+    datePublished: t.date_published ? String(t.date_published).substring(0, 10) : '2026-01-01',
+    awardDate: t.date_published ? String(t.date_published).substring(0, 10) : '2026-01-01',
+    bidOpeningDate: detail?.bid_opening_date ? String(detail.bid_opening_date).substring(0, 10) : t.date_published ? String(t.date_published).substring(0, 10) : '2026-01-01',
+    submissionWindowDays: detail?.duration_days || 14,
+    procurementCategory: t.category || 'Works',
+    procurementMethod: t.procurement_method || 'open',
+    status: t.stage === 'complete' ? 'Completed' : t.risk_score && t.risk_score > 60 ? 'Under Audit' : 'Active',
+    biddersCount: t.number_of_tenderers ?? 1,
+    biddersList: [],
+    riskScore: Math.round(t.risk_score ?? 0),
+    riskLevel: (t.risk_band ? t.risk_band.toUpperCase() : 'LOW') as any,
+    relatedInvestigationId: undefined,
+    relatedCaseId: undefined,
+    relatedContractIds: [],
+    redFlags: t.red_flags || [],
+  };
+}
+
+export function mapInvestigationToCase(inv: InvestigationResponse): InvestigationCase {
+  const invId = String(inv.investigation_id || '');
+  const tenderId = String(inv.tender_id || '');
+
+  const notes: CaseNote[] = (inv.notes || []).map((n: any) => ({
+    id: String(n.note_id || ''),
+    authorName: n.author_name || 'Auditor',
+    authorRole: 'Audit Officer',
+    timestamp: n.created_at ? new Date(n.created_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : 'N/A',
+    content: n.note_text || n.content || '',
+    isConfidential: false,
+  }));
+
+  const evidenceItems: CaseEvidenceItem[] = (inv.evidence || []).map((e: any) => {
+    const evId = String(e.evidence_id || '');
+    return {
+      id: evId,
+      type: e.evidence_type || e.mime_type || 'DOCUMENT',
+      title: e.file_name || e.title || 'Evidence Attachment',
+      referenceId: evId ? evId.substring(0, 8) : 'REF',
+      addedBy: String(e.uploaded_by || 'Auditor'),
+      addedAt: (e.created_at || e.uploaded_at) ? new Date(e.created_at || e.uploaded_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : 'N/A',
+      summary: e.description || '',
+      fileUrl: e.file_path || e.file_url || undefined,
+      isVerified: true,
+    };
+  });
+
+  // Build timeline from creation, notes, and evidence
+  const timeline: CaseTimelineEvent[] = [
+    {
+      id: `TL-CREATED-${invId}`,
+      timestamp: inv.created_at ? new Date(inv.created_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : 'N/A',
+      title: 'Investigation Initiated',
+      description: `Formal case initiated by ${inv.opened_by || 'Auditor'}.`,
+      actorName: String(inv.opened_by || 'Auditor'),
+      actorRole: 'Auditor',
+      type: 'CREATION',
+    },
+  ];
+
+  for (const n of (inv.notes || []) as any[]) {
+    const noteId = String(n.note_id || '');
+    const text = String(n.note_text || n.content || '');
+    timeline.push({
+      id: `TL-NOTE-${noteId}`,
+      timestamp: n.created_at ? new Date(n.created_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : 'N/A',
+      title: 'Auditor Note Attached',
+      description: text ? text.substring(0, 100) : 'Note recorded.',
+      actorName: String(n.author_name || 'Auditor'),
+      actorRole: 'Audit Officer',
+      type: 'NOTE',
+    });
+  }
+
+  for (const e of (inv.evidence || []) as any[]) {
+    const evId = String(e.evidence_id || '');
+    const title = String(e.file_name || e.title || 'Attachment');
+    timeline.push({
+      id: `TL-EV-${evId}`,
+      timestamp: (e.created_at || e.uploaded_at) ? new Date(e.created_at || e.uploaded_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : 'N/A',
+      title: `Evidence Attached: ${title}`,
+      description: e.description || `Evidence record secured.`,
+      actorName: String(e.uploaded_by || 'Auditor'),
+      actorRole: 'Forensic Investigator',
+      type: 'EVIDENCE',
+    });
+  }
+
+  // Sort timeline chronologically
+  timeline.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+
+  // Normalize status
+  let normStatus: CaseStatus = 'NEW';
+  if (inv.status === 'Open') normStatus = 'NEW';
+  else if (inv.status === 'Under Review' || (inv.status as string) === 'In Review') normStatus = 'UNDER_REVIEW';
+  else if (inv.status === 'Escalated') normStatus = 'ESCALATED';
+  else if (inv.status === 'Closed') normStatus = 'CLOSED';
+
+  return {
+    id: invId,
+    caseNumber: `CASE-${(invId ? invId.substring(0, 8) : 'DOSSIER').toUpperCase()}`,
+    title: inv.title || 'Untitled Case',
+    primaryContractId: tenderId,
+    primaryContractNumber: tenderId,
+    vendorId: 'N/A',
+    vendorName: 'Entity Under Audit',
+    buyerName: 'Assam State Procurement Department',
+    riskScore: inv.priority === 'Urgent' || (inv.priority as any) === 'Critical' ? 92 : inv.priority === 'High' ? 78 : inv.priority === 'Medium' ? 55 : 30,
+    priority: (inv.priority ? String(inv.priority).toUpperCase() : 'MEDIUM') as any,
+    status: normStatus,
+    assignedAuditorId: String(inv.assigned_to || 'usr-001'),
+    assignedAuditorName: String(inv.assigned_to || 'Assigned Audit Officer'),
+    assignedAuditorRole: 'Forensic Investigator',
+    createdAt: inv.created_at ? new Date(inv.created_at).toLocaleDateString('en-IN') : 'N/A',
+    lastUpdatedAt: inv.updated_at ? new Date(inv.updated_at).toLocaleDateString('en-IN') : 'N/A',
+    summary: inv.summary || 'Elevated risk notice flagged by forensic anomaly detection rules.',
+    evidenceItems,
+    notes,
+    timeline,
+    recommendedAction: inv.finding_summary || 'Verify physical milestone deliverables and audit procedural timelines.',
+    finalFindings: inv.finding_summary || undefined,
+  };
+}

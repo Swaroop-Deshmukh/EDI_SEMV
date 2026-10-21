@@ -25,6 +25,7 @@ import {
   UserProfileResponse,
   TokenResponse,
   AuditLogItem,
+  NetworkGraphResponse,
 } from './types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
@@ -202,4 +203,10 @@ export const apiClient = {
   // Security Audit Log
   getAuditLogs: (params: { page?: number; page_size?: number; user_id?: string; action?: string; entity_type?: string; entity_id?: string } = {}) =>
     request<PaginatedResponse<AuditLogItem>>(`/api/v1/audit-log${buildQuery(params)}`),
+
+  // Co-Bidding & Syndicates Network
+  getNetworkGraph: (params: { min_weight?: number } = {}) =>
+    request<NetworkGraphResponse>(`/api/v1/network${buildQuery(params)}`),
 };
+
+export const api = apiClient;

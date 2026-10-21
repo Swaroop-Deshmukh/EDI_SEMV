@@ -298,3 +298,36 @@ export interface AuditLogItem {
   created_at: string;
 }
 
+export interface NetworkNode {
+  id: string;
+  label: string;
+  type: string;
+  group?: string | null;
+  degree: number;
+  attributes?: Record<string, any>;
+}
+
+export interface NetworkEdge {
+  id: string;
+  source: string;
+  target: string;
+  weight: number;
+  type: string;
+  details?: Record<string, any>;
+}
+
+export interface NetworkGraphSummary {
+  total_nodes: number;
+  total_edges: number;
+  density: number;
+  connected_components: number;
+}
+
+export interface NetworkGraphResponse {
+  status: string;
+  message: string;
+  summary: NetworkGraphSummary;
+  nodes: NetworkNode[];
+  edges: NetworkEdge[];
+}
+

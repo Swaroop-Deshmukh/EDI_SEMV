@@ -74,6 +74,8 @@ class Tender(Base):
     score = relationship("TenderScore", back_populates="tender", uselist=False, cascade="all, delete-orphan")
     drivers = relationship("ScoreDriver", back_populates="tender", cascade="all, delete-orphan")
     investigations = relationship("Investigation", back_populates="tender")
+    awards = relationship("Award", back_populates="tender")
+    bids = relationship("Bid", back_populates="tender")
 
 
 class Item(Base):
@@ -253,3 +255,62 @@ class PipelineRun(Base):
     records_scored = Column(Integer, default=0)
     anomalies_detected = Column(Integer, default=0)
     error_message = Column(Text, nullable=True)
+
+
+class Vendor(Base):
+    __tablename__ = "vendors"
+
+    vendor_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    raw_name = Column(Text, nullable=False)
+    normalized_name = Column(Text, nullable=False, index=True)
+    match_confidence = Column(Float, default=1.0, nullable=False)
+    tax_id = Column(String(50), nullable=True, index=True)
+    address = Column(Text, nullable=True)
+    city = Column(String(100), nullable=True)
+    country = Column(String(100), default="India")
+    country_code = Column(String(10), nullable=True)
+    external_supplier_id = Column(String(100), nullable=True, index=True)
+    source = Column(String(50), nullable=False, default="world_bank", index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    awards = relationship("Award", back_populates="vendor")
+    bids = relationship("Bid", back_populates="vendor")
+
+
+class Award(Base):
+    __tablename__ = "awards"
+
+    award_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tender_id = Column(UUID(as_uuid=True), ForeignKey("tenders.tender_id"), nullable=True, index=True)
+    vendor_id = Column(UUID(as_uuid=True), ForeignKey("vendors.vendor_id"), nullable=False, index=True)
+    award_reference = Column(String(255), nullable=True, index=True)
+    contract_description = Column(Text, nullable=True)
+    award_date = Column(Date, nullable=True, index=True)
+    award_amount = Column(Numeric(20, 2), nullable=False)
+    currency = Column(String(10), default="USD", nullable=False)
+    award_amount_inr = Column(Numeric(20, 2), nullable=True)
+    match_type = Column(String(50), nullable=True, index=True)
+    match_score = Column(Float, nullable=True)
+    source = Column(String(50), nullable=False, default="world_bank", index=True)
+    raw_data = Column(JSONB, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    tender = relationship("Tender", back_populates="awards")
+    vendor = relationship("Vendor", back_populates="awards")
+
+
+class Bid(Base):
+    __tablename__ = "bids"
+
+    bid_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tender_id = Column(UUID(as_uuid=True), ForeignKey("tenders.tender_id"), nullable=True, index=True)
+    vendor_id = Column(UUID(as_uuid=True), ForeignKey("vendors.vendor_id"), nullable=False, index=True)
+    bid_amount = Column(Numeric(20, 2), nullable=True)
+    bid_rank = Column(Integer, nullable=True)
+    is_winning_bid = Column(Boolean, default=False, nullable=False)
+    technical_score = Column(Float, nullable=True)
+    source = Column(String(50), nullable=False, default="assam_state", index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    tender = relationship("Tender", back_populates="bids")
+    vendor = relationship("Vendor", back_populates="bids")

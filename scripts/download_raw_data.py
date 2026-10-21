@@ -46,7 +46,7 @@ EXPECTED_TED_FILES = {
     "tender_documents.csv": {"rows": 34232, "approx_mb": 1.4},
 }
 
-WORLDBANK_API_ENDPOINT = "https://finances.worldbank.org/api/views/785c-yv34/rows.csv?accessType=DOWNLOAD"
+WORLDBANK_API_ENDPOINT = "https://financesonefiles.worldbank.org/f-one/DS00005/RS00005/Contract_Awards_in_Investment_Project_Financing__Since_FY_2020_.csv"
 
 
 def compute_sha256(filepath: Path) -> str:

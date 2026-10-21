@@ -1,16 +1,16 @@
 """Pydantic v2 schemas package for backend request/response validation."""
 
+from backend.schemas.buyer import (
+    BuyerDetail,
+    BuyerListItem,
+    BuyerStats,
+)
 from backend.schemas.common import (
     ErrorDetail,
     ErrorResponse,
     HealthResponse,
     PaginatedResponse,
     PaginationParams,
-)
-from backend.schemas.buyer import (
-    BuyerDetail,
-    BuyerListItem,
-    BuyerStats,
 )
 from backend.schemas.investigation import (
     EvidenceCreate,

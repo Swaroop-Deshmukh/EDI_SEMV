@@ -12,32 +12,34 @@ Comprehensive security and authorization test suite for Phase 7:
 
 import time
 from uuid import uuid4
+
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.main import app
-from backend.core.auth import hash_password, verify_password, get_auth_provider
+from backend.core.auth import get_auth_provider, hash_password, verify_password
 from backend.core.masking import (
-    mask_pan,
-    mask_gstin,
+    apply_role_masking,
     mask_din,
     mask_email,
+    mask_gstin,
+    mask_pan,
     mask_phone,
-    apply_role_masking,
 )
 from backend.core.rbac import (
-    RoleEnum,
-    Permission,
+    ROLE_PERMISSIONS,
     CurrentUser,
+    Permission,
+    RoleEnum,
     has_permission,
     normalize_role,
-    ROLE_PERMISSIONS,
 )
+from backend.main import app
 
 client = TestClient(app)
 
 
 # --- Helper Fixtures ---
+
 
 @pytest.fixture
 def admin_token() -> str:
@@ -70,6 +72,7 @@ def public_token() -> str:
 # ==============================================================================
 # 1. Cryptographic Password Hashing & Token Verification
 # ==============================================================================
+
 
 def test_password_hashing_and_verification():
     pw = "SuperSecure@2026"
@@ -125,6 +128,7 @@ def test_auth_roles_directory():
 # 2. Role-Based Access Control (RBAC) & Permission Boundaries
 # ==============================================================================
 
+
 def test_rbac_normalization_and_permissions():
     assert normalize_role("Admin") == RoleEnum.ADMINISTRATOR.value
     assert normalize_role("Senior Auditor") == RoleEnum.SENIOR_AUDITOR.value
@@ -177,15 +181,21 @@ def test_scoring_access_control(auditor_token, senior_auditor_token, public_toke
     assert res_anon.status_code == 401
 
     # Public role -> 403 Forbidden
-    res_pub = client.post("/api/v1/scoring/score", json=scoring_payload, headers={"Authorization": f"Bearer {public_token}"})
+    res_pub = client.post(
+        "/api/v1/scoring/score", json=scoring_payload, headers={"Authorization": f"Bearer {public_token}"}
+    )
     assert res_pub.status_code == 403
 
     # Auditor role -> 403 Forbidden (requires Senior Auditor or Admin)
-    res_aud = client.post("/api/v1/scoring/score", json=scoring_payload, headers={"Authorization": f"Bearer {auditor_token}"})
+    res_aud = client.post(
+        "/api/v1/scoring/score", json=scoring_payload, headers={"Authorization": f"Bearer {auditor_token}"}
+    )
     assert res_aud.status_code == 403
 
     # Senior Auditor role -> 200 OK
-    res_snr = client.post("/api/v1/scoring/score", json=scoring_payload, headers={"Authorization": f"Bearer {senior_auditor_token}"})
+    res_snr = client.post(
+        "/api/v1/scoring/score", json=scoring_payload, headers={"Authorization": f"Bearer {senior_auditor_token}"}
+    )
     assert res_snr.status_code == 200
     data = res_snr.json()
     assert "risk_score" in data
@@ -195,6 +205,7 @@ def test_scoring_access_control(auditor_token, senior_auditor_token, public_toke
 
 def test_audit_log_access_control(auditor_token, admin_token, senior_auditor_token):
     from unittest.mock import patch
+
     from backend.schemas.common import PaginatedResponse
 
     # Unauthenticated -> 401
@@ -205,7 +216,10 @@ def test_audit_log_access_control(auditor_token, admin_token, senior_auditor_tok
     assert res_aud.status_code == 403
 
     # Senior Auditor & Admin -> Allowed (mock service to avoid connection error if DB offline)
-    with patch("backend.routers.v1.audit.get_audit_logs", return_value=PaginatedResponse(items=[], total=0, page=1, page_size=20, total_pages=1)):
+    with patch(
+        "backend.routers.v1.audit.get_audit_logs",
+        return_value=PaginatedResponse(items=[], total=0, page=1, page_size=20, total_pages=1),
+    ):
         res_snr = client.get("/api/v1/audit-log", headers={"Authorization": f"Bearer {senior_auditor_token}"})
         assert res_snr.status_code == 200
 
@@ -216,6 +230,7 @@ def test_audit_log_access_control(auditor_token, admin_token, senior_auditor_tok
 # ==============================================================================
 # 3. DPDPA 2023 Field-Level Sensitive Data Masking
 # ==============================================================================
+
 
 def test_dpdpa_individual_masking_algorithms():
     # PAN: ABCDE1234F -> AB******4F
@@ -275,6 +290,7 @@ def test_role_based_data_masking_matrix():
 # 4. Evidence Upload Security Constraints (File Size & MIME Whitelist)
 # ==============================================================================
 
+
 def test_evidence_file_upload_security_validation():
     from backend.core.config import settings
 
@@ -290,6 +306,7 @@ def test_evidence_file_upload_security_validation():
 # ==============================================================================
 # 5. OWASP Recommended Security Response Headers
 # ==============================================================================
+
 
 def test_owasp_security_headers_present():
     res = client.get("/health")

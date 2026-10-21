@@ -40,34 +40,36 @@ def test_check_near_threshold_negative_cases():
 
 def test_compute_contract_splitting_temporal_burst():
     # 3 tenders by same buyer in same category within 7 days, near threshold
-    df = pd.DataFrame({
-        "buyer_id": ["B_ALPHA", "B_ALPHA", "B_ALPHA", "B_BETA"],
-        "category": ["Works", "Works", "Works", "Works"],
-        "date_published": [
-            "2026-01-10T10:00:00",
-            "2026-01-15T12:00:00",
-            "2026-01-18T14:00:00",
-            "2026-01-12T10:00:00",  # Different buyer, same date window
-        ],
-        "estimated_value": [490_000, 492_000, 488_000, 490_000]
-    })
-    
+    df = pd.DataFrame(
+        {
+            "buyer_id": ["B_ALPHA", "B_ALPHA", "B_ALPHA", "B_BETA"],
+            "category": ["Works", "Works", "Works", "Works"],
+            "date_published": [
+                "2026-01-10T10:00:00",
+                "2026-01-15T12:00:00",
+                "2026-01-18T14:00:00",
+                "2026-01-12T10:00:00",  # Different buyer, same date window
+            ],
+            "estimated_value": [490_000, 492_000, 488_000, 490_000],
+        }
+    )
+
     res = compute_contract_splitting_features(
         df,
         buyer_col="buyer_id",
         date_col="date_published",
         val_col="estimated_value",
         cat_col="category",
-        window_days=14
+        window_days=14,
     )
-    
+
     # Check that required output columns are present
     expected_cols = [
         "near_threshold_flag",
         "threshold_distance_ratio",
         "buyer_same_cat_recent_count",
         "buyer_same_cat_recent_sum",
-        "splitting_risk_score"
+        "splitting_risk_score",
     ]
     for col in expected_cols:
         assert col in res.columns
@@ -83,12 +85,14 @@ def test_compute_contract_splitting_temporal_burst():
 
 
 def test_splitting_risk_score_bounded():
-    df = pd.DataFrame({
-        "buyer_id": ["B1", "B1", "B2"],
-        "category": ["Goods", "Goods", "Services"],
-        "date_published": ["2026-02-01", "2026-02-05", "2026-02-01"],
-        "estimated_value": [4_950_000, 4_980_000, 100_000]
-    })
+    df = pd.DataFrame(
+        {
+            "buyer_id": ["B1", "B1", "B2"],
+            "category": ["Goods", "Goods", "Services"],
+            "date_published": ["2026-02-01", "2026-02-05", "2026-02-01"],
+            "estimated_value": [4_950_000, 4_980_000, 100_000],
+        }
+    )
     res = compute_contract_splitting_features(df)
     assert res["splitting_risk_score"].between(0.0, 1.0).all()
     # Tenders near threshold with clustered activity must have higher risk than isolated low-value

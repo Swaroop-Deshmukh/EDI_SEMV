@@ -108,8 +108,13 @@ At the notice stage (`To be Opened`), tenders are currently active in the market
 In `src/features/build_features.py` (lines 87–103), competition rules are now gated to post-opening and evaluation stages:
 ```python
 bids_opened_stages = {
-    "AOC", "Financial Bid Opening", "Financial Evaluation", 
-    "Technical Evaluation", "Technical Bid Opening", "Bid Opening", "Evaluation"
+    "AOC",
+    "Financial Bid Opening",
+    "Financial Evaluation",
+    "Technical Evaluation",
+    "Technical Bid Opening",
+    "Bid Opening",
+    "Evaluation",
 }
 is_post_opening = stage_clean.isin(bids_opened_stages)
 

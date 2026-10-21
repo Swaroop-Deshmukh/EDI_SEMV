@@ -76,11 +76,12 @@ export const CaseProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const createCase = async (data: Partial<InvestigationCase>): Promise<InvestigationCase> => {
     // Map status/priority
     let priority: InvestigationPriority = 'Medium';
-    if (data.priority === 'CRITICAL' || data.priority === 'Critical' || data.priority === 'URGENT' || data.priority === 'Urgent') {
+    const pUpper = String(data.priority || '').toUpperCase();
+    if (pUpper === 'CRITICAL' || pUpper === 'URGENT') {
       priority = 'Urgent';
-    } else if (data.priority === 'HIGH' || data.priority === 'High') {
+    } else if (pUpper === 'HIGH') {
       priority = 'High';
-    } else if (data.priority === 'LOW' || data.priority === 'Low') {
+    } else if (pUpper === 'LOW') {
       priority = 'Low';
     }
 

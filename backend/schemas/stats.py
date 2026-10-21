@@ -1,6 +1,7 @@
 """Pydantic v2 schemas for high-level procurement KPIs and portfolio risk overview."""
 
 from typing import Dict, List
+
 from pydantic import BaseModel, Field
 
 

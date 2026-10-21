@@ -68,6 +68,8 @@ credentials.json
 *.dump
 *.pgdump
 pgdata/
+backups/*.sql.gz
+backups/*.sql
 
 # ----- Data files (large raw CSVs — never commit raw source data) -----
 data/raw/**/*.csv

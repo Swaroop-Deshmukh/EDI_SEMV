@@ -1,6 +1,7 @@
 """Consistent error formatting and exception handlers."""
 
 from typing import Any, Optional
+
 from fastapi import Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -116,11 +117,13 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
 async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     formatted_errors = []
     for err in exc.errors():
-        formatted_errors.append({
-            "field": ".".join(str(loc) for loc in err.get("loc", [])),
-            "message": err.get("msg"),
-            "type": err.get("type"),
-        })
+        formatted_errors.append(
+            {
+                "field": ".".join(str(loc) for loc in err.get("loc", [])),
+                "message": err.get("msg"),
+                "type": err.get("type"),
+            }
+        )
     return build_error_response(
         code="VALIDATION_ERROR",
         message="Request input validation failed",

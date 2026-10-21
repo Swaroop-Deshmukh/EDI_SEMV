@@ -22,9 +22,9 @@ import logging
 import os
 import shutil
 import sys
+import tarfile
 import urllib.request
 import zipfile
-import tarfile
 from pathlib import Path
 
 logging.basicConfig(
@@ -69,12 +69,9 @@ def download_file(url: str, dest_path: Path) -> None:
     """Download a file with progress logging."""
     logger.info("Downloading %s to %s", url, dest_path)
     dest_path.parent.mkdir(parents=True, exist_ok=True)
-    
+
     # Custom User-Agent to avoid bot blocking on open data portals
-    req = urllib.request.Request(
-        url,
-        headers={"User-Agent": "AIPublicProcurementAuditor/1.0 (Research/Auditing)"}
-    )
+    req = urllib.request.Request(url, headers={"User-Agent": "AIPublicProcurementAuditor/1.0 (Research/Auditing)"})
     with urllib.request.urlopen(req) as response, open(dest_path, "wb") as out_file:
         shutil.copyfileobj(response, out_file)
     logger.info("Saved %s (%.2f MB)", dest_path.name, dest_path.stat().st_size / (1024 * 1024))
@@ -84,7 +81,7 @@ def extract_archive(archive_path: Path, target_dir: Path) -> None:
     """Extract zip or tar archive into target directory."""
     logger.info("Extracting %s to %s", archive_path, target_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
-    
+
     if zipfile.is_zipfile(archive_path):
         with zipfile.ZipFile(archive_path, "r") as z:
             z.extractall(target_dir)
@@ -139,7 +136,7 @@ def download_worldbank(dest_dir: Path) -> None:
 def download_ted(url: str | None, archive_path: str | None, dest_dir: Path) -> None:
     """Obtain TED raw files from URL, archive, or environment variable."""
     dest_dir.mkdir(parents=True, exist_ok=True)
-    
+
     if archive_path:
         arch = Path(archive_path)
         if not arch.exists():
@@ -164,8 +161,7 @@ def download_ted(url: str | None, archive_path: str | None, dest_dir: Path) -> N
 
 def main():
     parser = argparse.ArgumentParser(description="Raw data acquisition and verification utility.")
-    parser.add_argument("--source", choices=["all", "ted", "worldbank"], default=None,
-                        help="Data source to download.")
+    parser.add_argument("--source", choices=["all", "ted", "worldbank"], default=None, help="Data source to download.")
     parser.add_argument("--url", help="Custom download URL for raw dataset archive.")
     parser.add_argument("--archive", help="Path to local zip/tar archive containing raw TED CSVs.")
     parser.add_argument("--dest", default=str(RAW_DIR), help="Destination directory (default: data/raw).")

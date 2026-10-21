@@ -42,11 +42,7 @@ def get_overview_stats(db: Session) -> StatsOverviewResponse:
     )
 
     # 2. Risk Band Distribution
-    dist_rows = (
-        db.query(TenderScore.risk_band, func.count(TenderScore.score_id))
-        .group_by(TenderScore.risk_band)
-        .all()
-    )
+    dist_rows = db.query(TenderScore.risk_band, func.count(TenderScore.score_id)).group_by(TenderScore.risk_band).all()
     dist_dict = {b[0]: int(b[1]) for b in dist_rows if b[0]}
 
     ordered_bands = ["Low", "Medium", "High", "Critical"]

@@ -11,13 +11,14 @@ Comprehensive integration test suite for the FastAPI service:
 
 import os
 from uuid import uuid4
+
+import psycopg2
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.main import app
+from backend.db.models import AuditLog, Buyer, Tender
 from backend.db.session import SessionLocal, get_engine_url
-from backend.db.models import AuditLog, Tender, Buyer
-import psycopg2
+from backend.main import app
 
 client = TestClient(app)
 
@@ -80,6 +81,7 @@ def sample_buyer_id():
 # 1. Health & Readiness Probes
 # ==============================================================================
 
+
 def test_health_probe():
     res = client.get("/health")
     assert res.status_code == 200
@@ -111,6 +113,7 @@ def test_api_v1_health_routes():
 # ==============================================================================
 # 2. Tenders List, Filters, Sorting & Pagination
 # ==============================================================================
+
 
 @pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_tenders_default_list():
@@ -194,6 +197,7 @@ def test_tenders_sorting():
 # 3. Tender Detail & Error Handling
 # ==============================================================================
 
+
 @pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_tender_detail_valid(sample_tender_id):
     res = client.get(f"/api/v1/tenders/{sample_tender_id}")
@@ -228,6 +232,7 @@ def test_tender_detail_invalid_uuid():
 # ==============================================================================
 # 4. Buyers Endpoints & Risk Aggregations
 # ==============================================================================
+
 
 @pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_buyers_list_and_stats(auditor_headers):
@@ -272,6 +277,7 @@ def test_buyer_detail_not_found(auditor_headers):
 # 5. Stats Overview & KPIs
 # ==============================================================================
 
+
 @pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_stats_overview(auditor_headers):
     res = client.get("/api/v1/stats/overview", headers=auditor_headers)
@@ -297,6 +303,7 @@ def test_stats_overview(auditor_headers):
 # ==============================================================================
 # 6. Investigation Workflows & Audit Log Logging
 # ==============================================================================
+
 
 @pytest.mark.skipif(not DB_AVAILABLE, reason="PostgreSQL database is offline")
 def test_investigation_lifecycle_and_audit(sample_tender_id, auditor_headers, senior_headers):
@@ -352,13 +359,8 @@ def test_investigation_lifecycle_and_audit(sample_tender_id, auditor_headers, se
 
     # 6. Verify database audit_log records
     db = SessionLocal()
-    logs = (
-        db.query(AuditLog)
-        .filter(AuditLog.entity_id == str(inv_id))
-        .order_by(AuditLog.created_at.asc())
-        .all()
-    )
-    actions = [l.action for l in logs]
+    logs = db.query(AuditLog).filter(AuditLog.entity_id == str(inv_id)).order_by(AuditLog.created_at.asc()).all()
+    actions = [log.action for log in logs]
     assert "INVESTIGATION_CREATED" in actions
     assert "INVESTIGATION_NOTE_ADDED" in actions
     assert "INVESTIGATION_EVIDENCE_ATTACHED" in actions
@@ -381,6 +383,7 @@ def test_investigation_create_invalid_tender(auditor_headers):
 # ==============================================================================
 # 7. Single Tender Real-time Scoring Service
 # ==============================================================================
+
 
 def test_scoring_high_risk_notice(senior_headers):
     payload = {

@@ -9,11 +9,12 @@ Artifacts are automatically versioned with training date and config hash, and th
 exact training configuration is recorded next to the model.
 """
 
-from datetime import datetime
 import hashlib
 import json
 import os
+from datetime import datetime
 from pathlib import Path
+
 import joblib
 import numpy as np
 import pandas as pd

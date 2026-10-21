@@ -118,7 +118,18 @@ export default function CasesPage() {
                   <span className="font-mono text-xs font-bold text-slate-900 bg-slate-100 px-2.5 py-0.5 rounded">
                     {cs.caseNumber}
                   </span>
-                  <RiskBadge score={cs.riskScore} level={cs.priority} />
+                  <RiskBadge
+                    score={cs.riskScore}
+                    level={
+                      String(cs.priority || '').toUpperCase() === 'CRITICAL' || String(cs.priority || '').toUpperCase() === 'URGENT'
+                        ? 'CRITICAL'
+                        : String(cs.priority || '').toUpperCase() === 'HIGH'
+                        ? 'HIGH'
+                        : String(cs.priority || '').toUpperCase() === 'LOW'
+                        ? 'LOW'
+                        : 'MEDIUM'
+                    }
+                  />
                   <StatusBadge status={cs.status} />
                 </div>
                 <div className="text-2xs text-slate-400 font-mono">

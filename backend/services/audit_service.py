@@ -77,12 +77,7 @@ def get_audit_logs(
     total = query.with_entities(func.count(AuditLog.log_id)).scalar() or 0
     total_pages = max(1, (total + page_size - 1) // page_size)
 
-    rows = (
-        query.order_by(AuditLog.created_at.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-        .all()
-    )
+    rows = query.order_by(AuditLog.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()
 
     items: List[AuditLogResponse] = []
     for log_record, user_email, user_name in rows:

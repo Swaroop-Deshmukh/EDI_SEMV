@@ -1,6 +1,7 @@
 """Core configuration module for the FastAPI application."""
 
 from typing import List
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +29,14 @@ class Settings(BaseSettings):
     # Rate Limiting (Requests per minute per client IP)
     RATE_LIMIT_PER_MINUTE: int = 300
     RATE_LIMIT_ENABLED: bool = True
+
+    # Logging & Telemetry
+    LOG_FORMAT: str = "text"  # "text" or "json"
+    LOG_LEVEL: str = "INFO"
+
+    # Scheduled Ingestion & Rescoring Job
+    SCHEDULER_ENABLED: bool = True
+    SCHEDULER_INTERVAL_HOURS: int = 24
 
     # Security & Authentication (OIDC / JWT)
     AUTH_PROVIDER: str = "local_jwt"  # "local_jwt" or "keycloak_oidc"

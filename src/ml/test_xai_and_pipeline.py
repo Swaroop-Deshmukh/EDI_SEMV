@@ -6,18 +6,19 @@ Verification script for trained ML model artifacts, feature pipeline, and Explai
 
 import os
 import sys
+
 import joblib
-import pandas as pd
 import numpy as np
+import pandas as pd
 
 sys.stdout.reconfigure(encoding="utf-8")
 sys.path.insert(0, os.path.abspath("."))
 
 from src.features.build_features import extract_all_features
 from src.logger import get_logger
-from src.ml.train_models import predict_anomaly_scores
+from src.ml.explainability import FEATURE_HUMAN_NAMES, compute_shap_explanations, generate_auditor_explanation
 from src.ml.risk_scorer import calculate_composite_risk_scores
-from src.ml.explainability import compute_shap_explanations, generate_auditor_explanation, FEATURE_HUMAN_NAMES
+from src.ml.train_models import predict_anomaly_scores
 
 logger = get_logger("verification_suite")
 
@@ -54,8 +55,13 @@ def main():
 
     # Composite Scoring
     scored_df = calculate_composite_risk_scores(features_df, anomaly_scores)
-    assert "risk_score" in scored_df.columns and "risk_level" in scored_df.columns, "Risk scoring missing required columns!"
-    logger.info("  [PASSED] Composite risk scores generated. Distribution:\n%s", scored_df["risk_level"].value_counts().to_string(header=False))
+    assert "risk_score" in scored_df.columns and "risk_level" in scored_df.columns, (
+        "Risk scoring missing required columns!"
+    )
+    logger.info(
+        "  [PASSED] Composite risk scores generated. Distribution:\n%s",
+        scored_df["risk_level"].value_counts().to_string(header=False),
+    )
 
     # 3. VERIFY EXPLAINABLE AI (XAI) & SHAP
     logger.info("[TEST 3] Verifying Explainable AI (SHAP TreeExplainer & Natural Language Reasoning)...")
@@ -65,7 +71,11 @@ def main():
         sample_size=50,
     )
     logger.info("  [PASSED] SHAP TreeExplainer initialized successfully.")
-    logger.info("  [PASSED] SHAP values computed shape: %s (50 sample tenders x %d features)", str(sample_shap.shape), len(feature_names))
+    logger.info(
+        "  [PASSED] SHAP values computed shape: %s (50 sample tenders x %d features)",
+        str(sample_shap.shape),
+        len(feature_names),
+    )
 
     # Inspect top record
     top_row = scored_df.sort_values(by="risk_score", ascending=False).iloc[0]

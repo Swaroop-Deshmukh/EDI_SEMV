@@ -12,6 +12,7 @@ Unit tests for Phase 3 requirements:
 
 import json
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -27,9 +28,9 @@ from src.ml.evaluate import (
     evaluate_weight_sensitivity,
 )
 from src.ml.explainability import (
+    FEATURE_HUMAN_NAMES,
     extract_top_shap_drivers,
     generate_auditor_explanation,
-    FEATURE_HUMAN_NAMES,
 )
 from src.ml.risk_scorer import calculate_composite_risk_scores
 from src.ml.train_models import (
@@ -44,33 +45,35 @@ def sample_features_df():
     """Generates a clean minimal features DataFrame for testing."""
     np.random.seed(42)
     n = 100
-    df = pd.DataFrame({
-        "tender_id": [f"T-{i}" for i in range(n)],
-        "source_tender_id": [f"2021_PWD_{i}_1" for i in range(n)],
-        "buyer_id": [f"B-{i % 5}" for i in range(n)],
-        "clean_estimated_value": np.random.exponential(1_000_000, n),
-        "log_estimated_value": np.random.uniform(5.0, 8.0, n),
-        "submission_window_days": np.random.uniform(1.0, 30.0, n),
-        "submission_window_days_imputed": np.random.uniform(1.0, 30.0, n),
-        "date_inversion_flag": np.random.choice([0, 1], n, p=[0.8, 0.2]),
-        "duration_days_clean": np.random.uniform(30.0, 180.0, n),
-        "buyer_value_zscore": np.random.normal(0, 1, n),
-        "category_value_zscore": np.random.normal(0, 1, n),
-        "num_tenderers_clean": np.random.randint(1, 6, n),
-        "bidder_intensity_ratio": np.random.uniform(0.1, 1.0, n),
-        "method_risk_weight": np.random.choice([0.1, 0.5, 0.8], n),
-        "benford_anomaly_score": np.random.uniform(0.0, 0.8, n),
-        "splitting_risk_score": np.random.uniform(0.0, 0.8, n),
-        "is_single_bidder": np.random.choice([0, 1], n, p=[0.8, 0.2]),
-        "is_zero_bidder": np.zeros(n, dtype=int),
-        "is_rushed_submission": np.random.choice([0, 1], n, p=[0.7, 0.3]),
-        "is_extremely_short_submission": np.random.choice([0, 1], n, p=[0.9, 0.1]),
-        "high_value_single_bidder": np.random.choice([0, 1], n, p=[0.95, 0.05]),
-        "is_published_weekend": np.random.choice([0, 1], n, p=[0.85, 0.15]),
-        "is_abnormally_long_window": np.zeros(n, dtype=int),
-        "near_threshold_flag": np.random.choice([0, 1], n, p=[0.9, 0.1]),
-        "buyer_same_cat_recent_count": np.random.randint(0, 4, n),
-    })
+    df = pd.DataFrame(
+        {
+            "tender_id": [f"T-{i}" for i in range(n)],
+            "source_tender_id": [f"2021_PWD_{i}_1" for i in range(n)],
+            "buyer_id": [f"B-{i % 5}" for i in range(n)],
+            "clean_estimated_value": np.random.exponential(1_000_000, n),
+            "log_estimated_value": np.random.uniform(5.0, 8.0, n),
+            "submission_window_days": np.random.uniform(1.0, 30.0, n),
+            "submission_window_days_imputed": np.random.uniform(1.0, 30.0, n),
+            "date_inversion_flag": np.random.choice([0, 1], n, p=[0.8, 0.2]),
+            "duration_days_clean": np.random.uniform(30.0, 180.0, n),
+            "buyer_value_zscore": np.random.normal(0, 1, n),
+            "category_value_zscore": np.random.normal(0, 1, n),
+            "num_tenderers_clean": np.random.randint(1, 6, n),
+            "bidder_intensity_ratio": np.random.uniform(0.1, 1.0, n),
+            "method_risk_weight": np.random.choice([0.1, 0.5, 0.8], n),
+            "benford_anomaly_score": np.random.uniform(0.0, 0.8, n),
+            "splitting_risk_score": np.random.uniform(0.0, 0.8, n),
+            "is_single_bidder": np.random.choice([0, 1], n, p=[0.8, 0.2]),
+            "is_zero_bidder": np.zeros(n, dtype=int),
+            "is_rushed_submission": np.random.choice([0, 1], n, p=[0.7, 0.3]),
+            "is_extremely_short_submission": np.random.choice([0, 1], n, p=[0.9, 0.1]),
+            "high_value_single_bidder": np.random.choice([0, 1], n, p=[0.95, 0.05]),
+            "is_published_weekend": np.random.choice([0, 1], n, p=[0.85, 0.15]),
+            "is_abnormally_long_window": np.zeros(n, dtype=int),
+            "near_threshold_flag": np.random.choice([0, 1], n, p=[0.9, 0.1]),
+            "buyer_same_cat_recent_count": np.random.randint(0, 4, n),
+        }
+    )
     return df
 
 
@@ -119,18 +122,20 @@ def test_risk_band_mapping(sample_features_df):
 
 def test_auditor_explanation_uses_unusual_pattern_language():
     """Verify rationale uses risk indicator language and never outputs fraud or corruption."""
-    row = pd.Series({
-        "clean_estimated_value": 15_000_000,
-        "is_single_bidder": 1,
-        "date_inversion_flag": 1,
-        "is_extremely_short_submission": 0,
-        "is_rushed_submission": 0,
-        "is_published_weekend": 1,
-        "splitting_risk_score": 0.7,
-        "buyer_same_cat_recent_count": 3,
-        "benford_anomaly_score": 0.8,
-        "buyer_value_zscore": 3.0,
-    })
+    row = pd.Series(
+        {
+            "clean_estimated_value": 15_000_000,
+            "is_single_bidder": 1,
+            "date_inversion_flag": 1,
+            "is_extremely_short_submission": 0,
+            "is_rushed_submission": 0,
+            "is_published_weekend": 1,
+            "splitting_risk_score": 0.7,
+            "buyer_same_cat_recent_count": 3,
+            "benford_anomaly_score": 0.8,
+            "buyer_value_zscore": 3.0,
+        }
+    )
     mock_drivers = [
         {"feature_name": "Bidding Window Duration (Imputed)", "direction": "increases_anomaly_risk"},
         {"feature_name": "Procurement Method Procedural Risk", "direction": "increases_anomaly_risk"},
@@ -181,22 +186,31 @@ def test_ground_truth_unlabeled_fallback(tmp_path):
 def test_ground_truth_labeled_metrics(tmp_path):
     """Verify precision/recall calculation when labels are present."""
     labels_path = tmp_path / "known_cases.csv"
-    pd.DataFrame({
-        "tender_id": ["T-1", "T-2", "T-3", "T-4"],
-        "label": [1, 1, 0, 0],
-        "source": ["CAG_2021", "CVC_2020", "Clean_Control", "Clean_Control"],
-    }).to_csv(labels_path, index=False)
+    pd.DataFrame(
+        {
+            "tender_id": ["T-1", "T-2", "T-3", "T-4"],
+            "label": [1, 1, 0, 0],
+            "source": ["CAG_2021", "CVC_2020", "Clean_Control", "Clean_Control"],
+        }
+    ).to_csv(labels_path, index=False)
 
-    scored_df = pd.DataFrame({
-        "tender_id": ["T-1", "T-2", "T-3", "T-4"],
-        "risk_score": [85.0, 70.0, 60.0, 20.0],  # At threshold 55: T-1, T-2, T-3 predicted 1 (2 TP, 1 FP, 0 FN, 1 TN)
-    })
+    scored_df = pd.DataFrame(
+        {
+            "tender_id": ["T-1", "T-2", "T-3", "T-4"],
+            "risk_score": [
+                85.0,
+                70.0,
+                60.0,
+                20.0,
+            ],  # At threshold 55: T-1, T-2, T-3 predicted 1 (2 TP, 1 FP, 0 FN, 1 TN)
+        }
+    )
 
     res = evaluate_against_known_cases(scored_df, labels_file=labels_path, threshold_score=55.0)
     assert res["status"] == "computed"
     assert res["labeled_cases_matched"] == 4
     assert pytest.approx(res["precision"], 0.01) == 2 / 3  # 0.6667
-    assert pytest.approx(res["recall"], 0.01) == 1.0       # 2 / 2
+    assert pytest.approx(res["recall"], 0.01) == 1.0  # 2 / 2
     assert res["confusion_matrix"]["tp"] == 2
     assert res["confusion_matrix"]["fp"] == 1
 

@@ -4,17 +4,17 @@ Supports both local cryptographic JWT verification and external OpenID Connect (
 State SSO providers (Keycloak, Jan Parichay, e-Pramaan) behind an extensible interface.
 """
 
-from abc import ABC, abstractmethod
-from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import os
+from abc import ABC, abstractmethod
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Union
 from uuid import UUID
 
+import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-import jwt
 from sqlalchemy.orm import Session
 
 from backend.core.config import settings
@@ -34,6 +34,7 @@ security_bearer = HTTPBearer(auto_error=False)
 
 
 # --- Password Hashing (FIPS/PBKDF2-HMAC-SHA256) ---
+
 
 def hash_password(password: str) -> str:
     """Hash password using PBKDF2-HMAC-SHA256 with 100,000 iterations and random salt."""
@@ -60,6 +61,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 # --- OIDC / JWT Provider Abstraction ---
 
+
 class BaseOIDCProvider(ABC):
     """Abstract OIDC Provider interface enabling seamless swapping of State SSO / Keycloak."""
 
@@ -85,12 +87,14 @@ class LocalJWTProvider(BaseOIDCProvider):
         payload = dict(claims)
         now = datetime.now(timezone.utc)
         expire = now + (expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
-        payload.update({
-            "iat": int(now.timestamp()),
-            "exp": int(expire.timestamp()),
-            "iss": settings.OIDC_ISSUER,
-            "aud": settings.OIDC_AUDIENCE,
-        })
+        payload.update(
+            {
+                "iat": int(now.timestamp()),
+                "exp": int(expire.timestamp()),
+                "iss": settings.OIDC_ISSUER,
+                "aud": settings.OIDC_AUDIENCE,
+            }
+        )
         return jwt.encode(payload, self.secret_key, algorithm=self.algorithm)
 
     def verify_token(self, token: str) -> Dict[str, Any]:
@@ -147,6 +151,7 @@ def get_auth_provider() -> BaseOIDCProvider:
 
 
 # --- FastAPI Dependencies ---
+
 
 def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
@@ -247,6 +252,7 @@ def require_role(*roles: Union[RoleEnum, str]):
 
 def require_permission(permission: Permission):
     """FastAPI dependency factory enforcing granular permission check."""
+
     def permission_checker(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
         if not user.can(permission):
             raise HTTPException(

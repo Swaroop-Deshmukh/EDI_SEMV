@@ -65,12 +65,14 @@ def load_buyers(conn, buyers_df: pd.DataFrame, batch_size: int = 5000) -> int:
     logger.info("Loading buyers (%d rows)...", len(buyers_df))
     records = []
     for _, row in buyers_df.iterrows():
-        records.append((
-            str(row["buyer_id"]),
-            str(row["buyer_name"]),
-            row["department_code"] if pd.notnull(row["department_code"]) else None,
-            row.get("country", "India") if pd.notnull(row.get("country")) else "India",
-        ))
+        records.append(
+            (
+                str(row["buyer_id"]),
+                str(row["buyer_name"]),
+                row["department_code"] if pd.notnull(row["department_code"]) else None,
+                row.get("country", "India") if pd.notnull(row.get("country")) else "India",
+            )
+        )
 
     records = clean_row_values(records)
     query = """
@@ -88,7 +90,9 @@ def load_buyers(conn, buyers_df: pd.DataFrame, batch_size: int = 5000) -> int:
     return len(records)
 
 
-def load_tenders(conn, tenders_df: pd.DataFrame, items_df: Optional[pd.DataFrame] = None, batch_size: int = 5000) -> int:
+def load_tenders(
+    conn, tenders_df: pd.DataFrame, items_df: Optional[pd.DataFrame] = None, batch_size: int = 5000
+) -> int:
     """Idempotently load tenders into PostgreSQL."""
     logger.info("Loading tenders (%d rows)...", len(tenders_df))
 
@@ -111,32 +115,34 @@ def load_tenders(conn, tenders_df: pd.DataFrame, items_df: Optional[pd.DataFrame
         num_tend = int(row["number_of_tenderers"]) if pd.notnull(row["number_of_tenderers"]) else None
         duration = int(row["duration_days"]) if pd.notnull(row["duration_days"]) else None
 
-        records.append((
-            t_id,
-            str(row["ocid"]),
-            str(row["ocds_release_id"]),
-            str(row["source_tender_id"]),
-            str(row["buyer_id"]),
-            str(row["title"]) if pd.notnull(row["title"]) else None,
-            description,
-            str(row["stage"]) if pd.notnull(row["stage"]) else "Unknown",
-            str(row["procurement_method"]) if pd.notnull(row["procurement_method"]) else "Unknown",
-            str(row["category"]) if pd.notnull(row["category"]) else None,
-            str(row["contract_type"]) if pd.notnull(row["contract_type"]) else "Other",
-            str(row["fiscal_year"]) if pd.notnull(row["fiscal_year"]) else None,
-            str(row["payment_mode"]) if pd.notnull(row["payment_mode"]) else None,
-            str(row["external_reference"]) if pd.notnull(row["external_reference"]) else None,
-            est_val,
-            num_tend,
-            duration,
-            bool(row["allow_two_stage"]) if pd.notnull(row["allow_two_stage"]) else False,
-            bool(row["allow_preferential"]) if pd.notnull(row["allow_preferential"]) else False,
-            bool(row["multi_currency"]) if pd.notnull(row["multi_currency"]) else False,
-            str(row["date_published"]) if pd.notnull(row["date_published"]) else None,
-            str(row["bid_opening_date"]) if pd.notnull(row["bid_opening_date"]) else None,
-            str(row["submission_method"]) if pd.notnull(row["submission_method"]) else None,
-            str(row["source_file"]) if pd.notnull(row["source_file"]) else None,
-        ))
+        records.append(
+            (
+                t_id,
+                str(row["ocid"]),
+                str(row["ocds_release_id"]),
+                str(row["source_tender_id"]),
+                str(row["buyer_id"]),
+                str(row["title"]) if pd.notnull(row["title"]) else None,
+                description,
+                str(row["stage"]) if pd.notnull(row["stage"]) else "Unknown",
+                str(row["procurement_method"]) if pd.notnull(row["procurement_method"]) else "Unknown",
+                str(row["category"]) if pd.notnull(row["category"]) else None,
+                str(row["contract_type"]) if pd.notnull(row["contract_type"]) else "Other",
+                str(row["fiscal_year"]) if pd.notnull(row["fiscal_year"]) else None,
+                str(row["payment_mode"]) if pd.notnull(row["payment_mode"]) else None,
+                str(row["external_reference"]) if pd.notnull(row["external_reference"]) else None,
+                est_val,
+                num_tend,
+                duration,
+                bool(row["allow_two_stage"]) if pd.notnull(row["allow_two_stage"]) else False,
+                bool(row["allow_preferential"]) if pd.notnull(row["allow_preferential"]) else False,
+                bool(row["multi_currency"]) if pd.notnull(row["multi_currency"]) else False,
+                str(row["date_published"]) if pd.notnull(row["date_published"]) else None,
+                str(row["bid_opening_date"]) if pd.notnull(row["bid_opening_date"]) else None,
+                str(row["submission_method"]) if pd.notnull(row["submission_method"]) else None,
+                str(row["source_file"]) if pd.notnull(row["source_file"]) else None,
+            )
+        )
 
     records = clean_row_values(records)
     query = """
@@ -188,14 +194,16 @@ def load_items(conn, items_df: pd.DataFrame, batch_size: int = 5000) -> int:
     for _, row in items_df.iterrows():
         unit_price = float(row["unit_price"]) if pd.notnull(row["unit_price"]) else None
         quantity = float(row["quantity"]) if pd.notnull(row["quantity"]) else None
-        records.append((
-            str(row["item_id"]),
-            str(row["tender_id"]),
-            str(row["description"]),
-            str(row["category"]) if pd.notnull(row["category"]) else None,
-            unit_price,
-            quantity,
-        ))
+        records.append(
+            (
+                str(row["item_id"]),
+                str(row["tender_id"]),
+                str(row["description"]),
+                str(row["category"]) if pd.notnull(row["category"]) else None,
+                unit_price,
+                quantity,
+            )
+        )
 
     records = clean_row_values(records)
     query = """
@@ -221,14 +229,16 @@ def load_milestones(conn, mils_df: pd.DataFrame, batch_size: int = 5000) -> int:
     records = []
     for _, row in mils_df.iterrows():
         due_date = str(row["due_date"]) if pd.notnull(row["due_date"]) and str(row["due_date"]).strip() else None
-        records.append((
-            str(row["milestone_id"]),
-            str(row["tender_id"]),
-            str(row["code"]) if pd.notnull(row["code"]) else "Other",
-            str(row["type"]) if pd.notnull(row["type"]) else "other",
-            str(row["title"]) if pd.notnull(row["title"]) else None,
-            due_date,
-        ))
+        records.append(
+            (
+                str(row["milestone_id"]),
+                str(row["tender_id"]),
+                str(row["code"]) if pd.notnull(row["code"]) else "Other",
+                str(row["type"]) if pd.notnull(row["type"]) else "other",
+                str(row["title"]) if pd.notnull(row["title"]) else None,
+                due_date,
+            )
+        )
 
     records = clean_row_values(records)
     query = """
@@ -265,10 +275,26 @@ def load_scores_and_drivers(
         risk_score = round(float(row["risk_score"]), 2)
         risk_band = str(row["risk_band"])
 
-        ml_comp = round(float(row["score_ml_component"]), 2) if "score_ml_component" in row and pd.notnull(row["score_ml_component"]) else None
-        comp_comp = round(float(row["score_competition_component"]), 2) if "score_competition_component" in row and pd.notnull(row["score_competition_component"]) else None
-        timing_comp = round(float(row["score_timing_component"]), 2) if "score_timing_component" in row and pd.notnull(row["score_timing_component"]) else None
-        forensic_comp = round(float(row["score_forensic_component"]), 2) if "score_forensic_component" in row and pd.notnull(row["score_forensic_component"]) else None
+        ml_comp = (
+            round(float(row["score_ml_component"]), 2)
+            if "score_ml_component" in row and pd.notnull(row["score_ml_component"])
+            else None
+        )
+        comp_comp = (
+            round(float(row["score_competition_component"]), 2)
+            if "score_competition_component" in row and pd.notnull(row["score_competition_component"])
+            else None
+        )
+        timing_comp = (
+            round(float(row["score_timing_component"]), 2)
+            if "score_timing_component" in row and pd.notnull(row["score_timing_component"])
+            else None
+        )
+        forensic_comp = (
+            round(float(row["score_forensic_component"]), 2)
+            if "score_forensic_component" in row and pd.notnull(row["score_forensic_component"])
+            else None
+        )
 
         red_flags = str(row["red_flags"]) if pd.notnull(row.get("red_flags")) else None
         explanation = str(row["audit_explanation"]) if pd.notnull(row.get("audit_explanation")) else None
@@ -278,19 +304,21 @@ def load_scores_and_drivers(
         else:
             shap_json = str(shap_raw)
 
-        score_records.append((
-            t_id,
-            risk_score,
-            risk_band,
-            model_version,
-            ml_comp,
-            comp_comp,
-            timing_comp,
-            forensic_comp,
-            red_flags,
-            explanation,
-            shap_json,
-        ))
+        score_records.append(
+            (
+                t_id,
+                risk_score,
+                risk_band,
+                model_version,
+                ml_comp,
+                comp_comp,
+                timing_comp,
+                forensic_comp,
+                red_flags,
+                explanation,
+                shap_json,
+            )
+        )
 
         # Parse drivers (up to rank 3)
         # First check JSON drivers for rich feature names
@@ -316,14 +344,16 @@ def load_scores_and_drivers(
                 if len(parsed_drivers) >= rank and "feature_name" in parsed_drivers[rank - 1]:
                     display_name = parsed_drivers[rank - 1]["feature_name"]
 
-                driver_records.append((
-                    t_id,
-                    feature_name,
-                    direction,
-                    magnitude,
-                    rank,
-                    display_name,
-                ))
+                driver_records.append(
+                    (
+                        t_id,
+                        feature_name,
+                        direction,
+                        magnitude,
+                        rank,
+                        display_name,
+                    )
+                )
 
     # Insert tender_scores
     score_records = clean_row_values(score_records)
@@ -383,14 +413,16 @@ def reconcile_row_counts(
         for table_name, expected_count in expected_counts.items():
             cur.execute(f"SELECT count(*) FROM {table_name};")
             db_count = cur.fetchone()[0]
-            matched = (db_count == expected_count)
-            reconciliation.append({
-                "table_name": table_name,
-                "csv_rows": expected_count,
-                "db_rows": db_count,
-                "status": "MATCH" if matched else "MISMATCH",
-                "difference": db_count - expected_count,
-            })
+            matched = db_count == expected_count
+            reconciliation.append(
+                {
+                    "table_name": table_name,
+                    "csv_rows": expected_count,
+                    "db_rows": db_count,
+                    "status": "MATCH" if matched else "MISMATCH",
+                    "difference": db_count - expected_count,
+                }
+            )
 
     return reconciliation
 

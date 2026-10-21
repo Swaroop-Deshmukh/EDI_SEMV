@@ -17,13 +17,15 @@ Usage:
 
 import logging
 from typing import Any
+
 import pandas as pd
+
 try:
     import pandera.pandas as pa
     from pandera.pandas import Check, Column, DataFrameSchema
 except ImportError:
-    import pandera as pa
-    from pandera import Check, Column, DataFrameSchema
+    import pandera as pa  # type: ignore[no-redef]
+    from pandera import Check, Column, DataFrameSchema  # type: ignore[no-redef]
 
 logger = logging.getLogger("validation")
 
@@ -31,26 +33,57 @@ logger = logging.getLogger("validation")
 # Allowed ENUM domains (must match sql/schema.sql & clean_ted.py)
 # ---------------------------------------------------------------------------
 VALID_STAGES = {
-    "To be Opened", "Bid Opening", "Technical Bid Opening",
-    "Financial Bid Opening", "Technical Evaluation", "Financial Evaluation",
-    "Evaluation", "AOC", "Retender", "Cancelled", "Unknown",
+    "To be Opened",
+    "Bid Opening",
+    "Technical Bid Opening",
+    "Financial Bid Opening",
+    "Technical Evaluation",
+    "Financial Evaluation",
+    "Evaluation",
+    "AOC",
+    "Retender",
+    "Cancelled",
+    "Unknown",
 }
 
 VALID_PROC_METHODS = {
-    "Open Tender", "Limited", "Open Limited",
-    "Single", "Auction", "Global Tenders", "Unknown",
+    "Open Tender",
+    "Limited",
+    "Open Limited",
+    "Single",
+    "Auction",
+    "Global Tenders",
+    "Unknown",
 }
 
 VALID_CATEGORIES = {"Goods", "Services", "Works"}
 
 VALID_CONTRACT_TYPES = {
-    "Buy", "Works", "Supply", "Fixed-rate", "Lump-sum", "Item Rate",
-    "Item Wise", "Percentage", "Piece-work", "Turn-key", "Multi-stage",
-    "Empanelment", "QCBS", "EOI", "Tender cum Auction", "PPP-BoT-Annuity", "Other",
+    "Buy",
+    "Works",
+    "Supply",
+    "Fixed-rate",
+    "Lump-sum",
+    "Item Rate",
+    "Item Wise",
+    "Percentage",
+    "Piece-work",
+    "Turn-key",
+    "Multi-stage",
+    "Empanelment",
+    "QCBS",
+    "EOI",
+    "Tender cum Auction",
+    "PPP-BoT-Annuity",
+    "Other",
 }
 
 VALID_PAYMENT_MODES = {
-    "Online", "Offline", "Both", "Both(Online/Offline)", "Not Applicable",
+    "Online",
+    "Offline",
+    "Both",
+    "Both(Online/Offline)",
+    "Not Applicable",
 }
 
 
@@ -85,17 +118,17 @@ TendersSchema = DataFrameSchema(
         "estimated_value": Column(
             pa.Float,
             nullable=True,
-            checks=Check(lambda s: (s.dropna() > 0), error="estimated_value must be > 0 or NULL"),
+            checks=Check(lambda s: s.dropna() > 0, error="estimated_value must be > 0 or NULL"),
         ),
         "number_of_tenderers": Column(
             pa.Float,
             nullable=True,
-            checks=Check(lambda s: (s.dropna() >= 0), error="number_of_tenderers must be non-negative"),
+            checks=Check(lambda s: s.dropna() >= 0, error="number_of_tenderers must be non-negative"),
         ),
         "duration_days": Column(
             pa.Float,
             nullable=True,
-            checks=Check(lambda s: (s.dropna() >= 0), error="duration_days must be non-negative"),
+            checks=Check(lambda s: s.dropna() >= 0, error="duration_days must be non-negative"),
         ),
         "allow_two_stage": Column(pa.Bool, nullable=True),
         "allow_preferential": Column(pa.Bool, nullable=True),
@@ -153,17 +186,13 @@ def check_foreign_key_integrity(
     valid_buyer_ids = set(buyers["buyer_id"].dropna())
     orphaned_tenders = tenders[~tenders["buyer_id"].isin(valid_buyer_ids)]
     if not orphaned_tenders.empty:
-        violations.append(
-            f"FK Violation: {len(orphaned_tenders)} tenders have buyer_id not found in buyers table."
-        )
+        violations.append(f"FK Violation: {len(orphaned_tenders)} tenders have buyer_id not found in buyers table.")
 
     # 2. items.tender_id -> tenders.tender_id
     valid_tender_ids = set(tenders["tender_id"].dropna())
     orphaned_items = items[~items["tender_id"].isin(valid_tender_ids)]
     if not orphaned_items.empty:
-        violations.append(
-            f"FK Violation: {len(orphaned_items)} items have tender_id not found in tenders table."
-        )
+        violations.append(f"FK Violation: {len(orphaned_items)} items have tender_id not found in tenders table.")
 
     # 3. tender_milestones.tender_id -> tenders.tender_id
     orphaned_milestones = milestones[~milestones["tender_id"].isin(valid_tender_ids)]

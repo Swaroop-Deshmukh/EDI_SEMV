@@ -16,6 +16,79 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+      start_period: 5s
+
+  # One-shot database migration, bulk data seeding, and baseline scoring job
+  pipeline:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: procurement_pipeline_init
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-procurement_db}
+      PYTHONUNBUFFERED: "1"
+    command: >
+      sh -c "
+        echo '==> [1/3] Running Alembic database migrations...';
+        alembic upgrade head &&
+        echo '==> [2/3] Seeding and reconciling initial procurement data into PostgreSQL...';
+        python -m src.db.load_postgres &&
+        echo '==> [3/3] Running initial baseline forensic anomaly scoring...';
+        python -c 'from backend.services.pipeline_job import execute_pipeline_job; execute_pipeline_job(trigger_type=\"one_shot\")' &&
+        echo '==> Pipeline initialization and data seeding successfully completed!'
+      "
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: procurement_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      pipeline:
+        condition: service_completed_successfully
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-procurement_db}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
+      SCHEDULER_INTERVAL_HOURS: ${SCHEDULER_INTERVAL_HOURS:-24}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-assam-procurement-auditor-secret-key-phase7}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-300}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: procurement_frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
 volumes:
   pgdata:

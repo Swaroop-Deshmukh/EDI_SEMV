@@ -18,6 +18,7 @@ import argparse
 import sys
 import time
 from pathlib import Path
+
 import pandas as pd
 
 from src.config import load_pipeline_config
@@ -33,20 +34,20 @@ def stage_clean(cfg) -> None:
     logger.info("=" * 70)
 
     from src.cleaning.clean_ted import (
-        ingest_raw,
-        rename_columns,
-        standardize_nulls,
-        remove_duplicates,
-        validate_identifiers,
-        join_fee_flag,
-        parse_all_dates,
-        clean_numerics,
-        standardize_categoricals,
-        standardize_text,
         build_buyers,
-        build_tenders,
         build_items,
         build_milestones,
+        build_tenders,
+        clean_numerics,
+        ingest_raw,
+        join_fee_flag,
+        parse_all_dates,
+        remove_duplicates,
+        rename_columns,
+        standardize_categoricals,
+        standardize_nulls,
+        standardize_text,
+        validate_identifiers,
         write_outputs,
         write_report,
     )
@@ -177,6 +178,7 @@ def stage_load_db(cfg, database_url: str = None) -> None:
     logger.info("STAGE: LOAD_DB — Ingesting processed and scored data into PostgreSQL")
     logger.info("=" * 70)
     from src.db.load_postgres import load_all
+
     load_all(
         database_url=database_url,
         processed_dir=cfg.paths.processed_dir,
@@ -195,7 +197,10 @@ def stage_all(cfg) -> None:
     else:
         processed_tenders = cfg.paths.processed_dir / "tenders.csv"
         if processed_tenders.exists():
-            logger.info("Raw TED files not found in data/raw/ted/; using verified processed tables in %s", cfg.paths.processed_dir)
+            logger.info(
+                "Raw TED files not found in data/raw/ted/; using verified processed tables in %s",
+                cfg.paths.processed_dir,
+            )
         else:
             raise FileNotFoundError(
                 f"Neither raw TED data ({raw_main}) nor processed tenders ({processed_tenders}) were found. "

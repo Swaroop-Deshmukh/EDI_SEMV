@@ -12,6 +12,7 @@ SHAP explainability, and evaluation.
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, List
+
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -46,10 +47,7 @@ class ContractSplittingConfig:
     window_days: int = 14
     proximity_margin_pct: float = 0.10
     thresholds: List[float] = field(
-        default_factory=lambda: [
-            500000.0, 1000000.0, 2500000.0, 5000000.0,
-            10000000.0, 50000000.0, 100000000.0
-        ]
+        default_factory=lambda: [500000.0, 1000000.0, 2500000.0, 5000000.0, 10000000.0, 50000000.0, 100000000.0]
     )
 
 

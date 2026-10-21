@@ -2,6 +2,7 @@
 
 from typing import Optional
 from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
@@ -41,7 +42,9 @@ router = APIRouter(prefix="/investigations", tags=["Investigations"])
 )
 def create_case(
     payload: InvestigationCreate,
-    current_user: CurrentUser = Depends(require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)),
+    current_user: CurrentUser = Depends(
+        require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)
+    ),
     db: Session = Depends(get_db),
 ):
     return create_investigation(db=db, data=payload, user_id=current_user.user_id)
@@ -57,10 +60,14 @@ def create_case(
 def list_cases(
     page: int = Query(default=1, ge=1, description="Page number"),
     page_size: int = Query(default=20, ge=1, le=100, description="Items per page"),
-    status: Optional[str] = Query(default=None, description="Filter by status (Open, In Review, Escalated, Closed, etc.)"),
+    status: Optional[str] = Query(
+        default=None, description="Filter by status (Open, In Review, Escalated, Closed, etc.)"
+    ),
     priority: Optional[str] = Query(default=None, description="Filter by priority (Low, Medium, High, Urgent)"),
     tender_id: Optional[UUID] = Query(default=None, description="Filter by tender UUID"),
-    current_user: CurrentUser = Depends(require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)),
+    current_user: CurrentUser = Depends(
+        require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)
+    ),
     db: Session = Depends(get_db),
 ):
     return get_investigations(
@@ -82,7 +89,9 @@ def list_cases(
 )
 def read_case(
     investigation_id: UUID,
-    current_user: CurrentUser = Depends(require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)),
+    current_user: CurrentUser = Depends(
+        require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)
+    ),
     db: Session = Depends(get_db),
 ):
     case = get_investigation_by_id(db=db, investigation_id=investigation_id)
@@ -107,7 +116,9 @@ def read_case(
 def update_case(
     investigation_id: UUID,
     payload: InvestigationUpdate,
-    current_user: CurrentUser = Depends(require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)),
+    current_user: CurrentUser = Depends(
+        require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)
+    ),
     db: Session = Depends(get_db),
 ):
     # Enforce Human-in-the-loop review policy: only Senior Auditor or Admin can escalate or close cases
@@ -153,7 +164,9 @@ def update_case(
 def add_case_note(
     investigation_id: UUID,
     payload: InvestigationNoteCreate,
-    current_user: CurrentUser = Depends(require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)),
+    current_user: CurrentUser = Depends(
+        require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)
+    ),
     db: Session = Depends(get_db),
 ):
     return add_note(
@@ -174,7 +187,9 @@ def add_case_note(
 def add_case_evidence(
     investigation_id: UUID,
     payload: EvidenceCreate,
-    current_user: CurrentUser = Depends(require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)),
+    current_user: CurrentUser = Depends(
+        require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)
+    ),
     db: Session = Depends(get_db),
 ):
     return add_evidence(

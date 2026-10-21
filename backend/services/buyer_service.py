@@ -2,7 +2,8 @@
 
 from typing import Dict, List, Optional
 from uuid import UUID
-from sqlalchemy import case, desc, func, asc, text
+
+from sqlalchemy import asc, case, desc, func, text
 from sqlalchemy.orm import Session
 
 from backend.core.errors import NotFoundError

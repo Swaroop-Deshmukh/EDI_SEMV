@@ -9,13 +9,13 @@ import numpy as np
 import pandas as pd
 
 DEFAULT_COMMON_THRESHOLDS_INR = [
-    500_000,       # 5 Lakhs (Direct purchase / quotation threshold)
-    1_000_000,     # 10 Lakhs
-    2_500_000,     # 25 Lakhs (Limited tender vs open tender cutoff)
-    5_000_000,     # 50 Lakhs
-    10_000_000,    # 1 Crore
-    50_000_000,    # 5 Crores
-    100_000_000,   # 10 Crores
+    500_000,  # 5 Lakhs (Direct purchase / quotation threshold)
+    1_000_000,  # 10 Lakhs
+    2_500_000,  # 25 Lakhs (Limited tender vs open tender cutoff)
+    5_000_000,  # 50 Lakhs
+    10_000_000,  # 1 Crore
+    50_000_000,  # 5 Crores
+    100_000_000,  # 10 Crores
 ]
 
 COMMON_THRESHOLDS_INR = DEFAULT_COMMON_THRESHOLDS_INR

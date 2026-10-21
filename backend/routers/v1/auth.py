@@ -1,8 +1,8 @@
 """Router for OIDC/SSO authentication, JWT issuance, and session introspection."""
 
+import uuid
 from datetime import timedelta
 from typing import List
-import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -16,9 +16,9 @@ from backend.core.auth import (
 from backend.core.config import settings
 from backend.core.logging import get_logger
 from backend.core.rbac import (
+    ROLE_PERMISSIONS,
     CurrentUser,
     RoleEnum,
-    ROLE_PERMISSIONS,
     normalize_role,
 )
 from backend.db.session import get_db

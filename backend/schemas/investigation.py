@@ -4,6 +4,7 @@ from datetime import datetime
 from enum import Enum
 from typing import List, Optional
 from uuid import UUID
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -65,9 +66,13 @@ class EvidenceResponse(BaseModel):
 
 class InvestigationCreate(BaseModel):
     tender_id: UUID = Field(..., description="UUID of tender to investigate")
-    title: str = Field(..., min_length=3, max_length=255, example="Review of compressed submission window and single bidder pattern")
+    title: str = Field(
+        ..., min_length=3, max_length=255, example="Review of compressed submission window and single bidder pattern"
+    )
     priority: InvestigationPriorityEnum = Field(default=InvestigationPriorityEnum.MEDIUM)
-    summary: Optional[str] = Field(None, example="Automated risk score 72.5 flagged for compressed 2-day submission window.")
+    summary: Optional[str] = Field(
+        None, example="Automated risk score 72.5 flagged for compressed 2-day submission window."
+    )
     assigned_to: Optional[UUID] = None
     opened_by: Optional[UUID] = None
 

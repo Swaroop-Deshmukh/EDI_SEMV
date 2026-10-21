@@ -2,6 +2,7 @@
 
 from typing import Optional
 from uuid import UUID
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
@@ -29,7 +30,9 @@ def list_buyers(
     search: Optional[str] = Query(default=None, description="Fuzzy/prefix search on buyer name"),
     sort_by: str = Query(default="total_tenders", pattern="^(total_tenders|total_value|avg_risk_score|buyer_name)$"),
     sort_order: str = Query(default="desc", pattern="^(asc|desc)$"),
-    current_user: CurrentUser = Depends(require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)),
+    current_user: CurrentUser = Depends(
+        require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)
+    ),
     db: Session = Depends(get_db),
 ):
     return get_buyers(
@@ -51,7 +54,9 @@ def list_buyers(
 )
 def read_buyer(
     buyer_id: UUID,
-    current_user: CurrentUser = Depends(require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)),
+    current_user: CurrentUser = Depends(
+        require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)
+    ),
     db: Session = Depends(get_db),
 ):
     buyer = get_buyer_by_id(db=db, buyer_id=buyer_id)

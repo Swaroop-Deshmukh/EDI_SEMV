@@ -1,170 +1,173 @@
 # AI Public Procurement Auditor (EDI_SEMV)
 
-[![Tests](https://img.shields.io/badge/pytest-32%20passed-brightgreen.svg)]()
+[![CI Pipeline](https://github.com/Swaroop-Deshmukh/EDI_SEMV/actions/workflows/ci.yml/badge.svg)]()
+[![Tests](https://img.shields.io/badge/pytest-65%20passed%2C%2025%20skipped-brightgreen.svg)]()
+[![Backend Coverage](https://img.shields.io/badge/backend%20coverage-78%25-brightgreen.svg)]()
 [![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)]()
-[![Validation](https://img.shields.io/badge/validation-Pandera-purple.svg)]()
-[![Framework](https://img.shields.io/badge/Next.js-14.2-black.svg)]()
+[![Next.js](https://img.shields.io/badge/Next.js-14.2%20(standalone)-black.svg)]()
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%20Alpine-336791.svg)]()
+[![Docker](https://img.shields.io/badge/Docker-compose%20v2-2496ED.svg)]()
 
-An anomaly detection, forensic accounting, and audit triage platform for public procurement tenders in India. Analyzes Open Contracting Data Standard (OCDS) notices from Assam state public procurement (FY 2016–17 to 2021–22) totaling **34,232 tenders** and **₹1.02 Trillion** in contract volume.
-
----
-
-## 1. System Capabilities & Architecture
-
-- **Unsupervised Anomaly Detection:** Multivariate `IsolationForest` (`n_estimators=200`, `contamination=0.05`) with `RobustScaler` preprocessing.
-- **Forensic Accounting & Rule Engines:**
-  - **Benford's First-Digit Law:** Detection of first-digit distribution anomalies across procurement agencies.
-  - **Contract Splitting / Smurfing:** Rolling window clustering detecting multiple tenders issued just below statutory approval thresholds (₹50L, ₹25L, ₹10L, ₹5L).
-  - **Timing & Process Irregularities:** Date inversion tracking (`bid_opening < publication`), compressed windows (< 3 days, < 7 days), and weekend publication.
-  - **Competition Gating:** Single-bidder and zero-bidder risk indicators gated strictly to post-opening/awarded stages to prevent false alarms on active notices.
-- **Data Integrity & Safety Net:** Pandera validation schemas enforcing unique UUIDs, positive values, allowed domain ENUMs, date parsing, and relational foreign keys between tenders, buyers, items, and milestones.
-- **Explainable AI (XAI):** Natural language audit rationales and SHAP feature attributions for human-in-the-loop triage.
-- **Centralized Configuration:** All statutory thresholds, rolling windows, contamination, and scoring weights defined in `config/pipeline.yaml`.
+An end-to-end anomaly detection, forensic accounting, and audit triage platform for public procurement in India. Built for the Comptroller and Auditor General / State Anti-Corruption Bureau auditors to detect collusive bidding, contract splitting (smurfing), process subversion, and Benford's Law anomalies across **34,232 tenders** totaling **₹1.02 Trillion** in contract value.
 
 ---
 
-## 2. Directory Structure
+## 1. Architecture Overview
 
-```
-EDI_SEMV/
-├── config/
-│   └── pipeline.yaml          # Central configuration (thresholds, weights, bands)
-├── data/
-│   ├── raw/                   # Raw OCDS CSV/JSONL source data (excluded from Git)
-│   ├── processed/             # Cleaned relational tables (buyers, tenders, items, milestones)
-│   └── scored/                # Output: scored tenders with risk scores & explanations
-├── docs/                      # Consolidated technical documentation & reports
-│   ├── index.md               # Master documentation catalog
-│   ├── architecture/          # Schema design & dataset relationship maps
-│   ├── data/                  # Data profiling, zero-value study, World Bank linkage
-│   ├── validation/            # Cleaning reports & schema audits
-│   └── ml/                    # ML pipeline audit reports
-├── models/                    # Trained model bundles (isolation_forest.joblib)
-├── outputs/                   # Runtime audit reports & execution logs
-├── scripts/
-│   └── download_raw_data.py   # Raw data acquisition and checksum verification utility
-├── sql/
-│   └── schema.sql             # 9-table PostgreSQL relational DDL
-├── src/
-│   ├── config.py              # Strongly-typed configuration loader & validator
-│   ├── logger.py              # Structured logging utility
-│   ├── pipeline.py            # Unified pipeline entry point (clean/features/train/score/all)
-│   ├── cleaning/              # Ingestion, deduplication, Pandera validation
-│   ├── features/              # Feature engineering (timing, Benford, splitting)
-│   └── ml/                    # Isolation Forest, risk scorer, SHAP explainability
-├── tests/                     # 32 automated pytest unit tests
-├── DATA_SOURCES.md            # Raw dataset sources, acquisition, and checksums
-├── PHASE_1_REPORT.md          # Phase 1 verification report (data bug resolution)
-├── PHASE_2_REPORT.md          # Phase 2 verification report (reproducible validated data)
-├── requirements.txt           # Pinned Python dependencies
-└── frontend/                  # Next.js 14 frontend dashboard
+```mermaid
+graph TD
+    User["Auditor / Investigator Browser"] -->|Port 3000| Frontend["Next.js 14 Frontend Container<br/>(Standalone Node 20 SSR/SPA)"]
+    Frontend -->|Reverse Proxy / REST| Backend["FastAPI Backend Container<br/>(Python 3.11 Multi-Stage)"]
+    
+    subgraph "FastAPI Microservices & Telemetry"
+        Backend --> Auth["RBAC & DPDPA PII Masking"]
+        Backend --> Scheduler["APScheduler Beat<br/>(Scheduled Ingestion/Rescoring)"]
+        Backend --> Metrics["Prometheus Telemetry (/metrics)"]
+        Backend --> JSONLogs["Structured JSON Logging"]
+    end
+
+    Backend -->|PostgreSQL TCP:5432| DB[("PostgreSQL 16 Alpine<br/>Relational & Audit Database")]
+    
+    subgraph "Database Tables"
+        DB --- Tenders["tenders, buyers, items, milestones"]
+        DB --- Scores["tender_scores, ml_anomalies"]
+        DB --- Cases["investigations, case_evidence, notes"]
+        DB --- Audit["audit_log, pipeline_runs"]
+    end
+
+    PipelineJob["One-Shot Pipeline Job Container<br/>(Alembic + load_postgres + ML scoring)"] -->|One-shot seed & upgrade| DB
 ```
 
 ---
 
-## 3. Quick Start & Local Setup
+## 2. One-Command Clean Launch
 
-### 3.1 Prerequisites
-- **Python:** `>= 3.11` (Tested on Python 3.13)
-- **Node.js:** `>= 18.0.0` (Recommended: Node 20 LTS)
-- **Git**
-
-### 3.2 Python Environment Setup
-1. Clone the repository and navigate to the project root:
-   ```bash
-   git clone <repo-url>
-   cd EDI_SEMV
-   ```
-2. Create and activate a Python virtual environment:
-   ```bash
-   # Windows (PowerShell)
-   python -m venv venv
-   .\venv\Scripts\Activate.ps1
-
-   # Linux / macOS
-   python3 -m venv venv
-   source venv/bin/activate
-   ```
-3. Install pinned dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-### 3.3 Running Automated Tests
-Run the 32-test pytest verification suite covering Pandera validation, configuration schemas, Benford's Law, contract splitting, date windows, and composite risk scoring:
-```bash
-pytest -v
-```
-
----
-
-## 4. Pipeline Execution
-
-The system provides a unified entry point via `python -m src.pipeline run --stage <stage>`.
-
-### 4.1 Run Complete Pipeline End-to-End
-```bash
-python -m src.pipeline run --stage all
-```
-Executes feature extraction, model training, risk scoring, and report generation in ~12 seconds.
-
-### 4.2 Run Individual Stages
-```bash
-# 1. Clean & validate raw data with Pandera (requires data/raw/ted/*.csv)
-python -m src.pipeline run --stage clean
-
-# 2. Extract forensic feature matrix
-python -m src.pipeline run --stage features
-
-# 3. Train Isolation Forest model
-python -m src.pipeline run --stage train
-
-# 4. Compute composite risk scores & audit explanations
-python -m src.pipeline run --stage score
-```
-
-### 4.3 Custom Configuration
-You can supply an alternative configuration file:
-```bash
-python -m src.pipeline run --stage all --config config/pipeline.yaml
-```
-
----
-
-## 5. Raw Data Acquisition
-
-Refer to [DATA_SOURCES.md](DATA_SOURCES.md) for complete details on raw dataset provenance, schema descriptors, row counts, and checksums.
+On any host with Docker and Docker Compose installed:
 
 ```bash
-# Verify presence and row counts of raw datasets
-python scripts/download_raw_data.py --verify
+# 1. Clone repository
+git clone https://github.com/Swaroop-Deshmukh/EDI_SEMV.git
+cd EDI_SEMV
 
-# Download latest World Bank IPF Contract Awards
-python scripts/download_raw_data.py --source worldbank
+# 2. Configure environment defaults
+cp .env.example .env
 
-# Unpack local TED raw archive
-python scripts/download_raw_data.py --source ted --archive /path/to/archive.zip
+# 3. Boot container cluster
+docker compose up --build
+```
+
+### What Docker Compose Does Automatically:
+1. Boots `db` (PostgreSQL 16 Alpine) with healthcheck verification (`pg_isready`).
+2. Runs `pipeline` (one-shot migration & data seeder) which executes:
+   - `alembic upgrade head`
+   - `python -m src.db.load_postgres` (loads OCDS tender, buyer, item data)
+   - Baseline ML scoring & pipeline run telemetry
+3. Launches `backend` (FastAPI + APScheduler on `http://localhost:8000`) once the pipeline job successfully completes.
+4. Launches `frontend` (Next.js 14 standalone on `http://localhost:3000`) once the backend health probe reports healthy.
+
+---
+
+## 3. Web & API Access Endpoints
+
+| Service / Interface | URL | Authentication / Role |
+|---|---|---|
+| **Public Landing Page** | [http://localhost:3000](http://localhost:3000) | Public |
+| **Auditor Login** | [http://localhost:3000/login](http://localhost:3000/login) | Public / Seeded accounts |
+| **Executive Dashboard** | [http://localhost:3000/overview](http://localhost:3000/overview) | Viewer / Auditor / Senior / Admin |
+| **Triage & Investigation Queue** | [http://localhost:3000/investigations/queue](http://localhost:3000/investigations/queue) | Auditor / Senior Auditor / Admin |
+| **Evidence & Case Management** | [http://localhost:3000/investigations/cases](http://localhost:3000/investigations/cases) | Senior Auditor / Admin |
+| **API Interactive Docs (Swagger)** | [http://localhost:8000/docs](http://localhost:8000/docs) | Developer / Auditor |
+| **Prometheus Metrics** | [http://localhost:8000/metrics](http://localhost:8000/metrics) | Monitoring / Prometheus Scraper |
+| **Liveness & Readiness Health Probes** | `http://localhost:8000/health` & `/ready` | Container orchestrator / K8s |
+
+### Default Seeded Users (Development & Demo)
+
+| Email | Password | Role | Clearance Level |
+|---|---|---|---|
+| `rajesh.sharma@audit.gov.in` | `Auditor@12345` | Auditor | Standard Case Triage & Dossier Access |
+| `sunita.deshmukh@audit.gov.in` | `SeniorAuditor@12345` | Senior Auditor | Case Creation, Rescoring, Pipeline Triggers |
+| `vikram.rao@gov.in` | `Admin@12345` | Administrator | Security Center, Unmasked PII, User Admin |
+
+---
+
+## 4. Monitoring & Telemetry
+
+### 4.1 Prometheus Metrics (`/metrics`)
+Real-time metrics exported in standard Prometheus format:
+- `procurement_http_requests_total`: Labeled by HTTP method, route, and status code.
+- `procurement_http_request_duration_seconds`: Latency histogram with 11 buckets (5ms–10s).
+- `procurement_tenders_total`: Total tenders currently monitored.
+- `procurement_high_risk_tenders_total`: Number of tenders flagged as High or Critical risk.
+- `procurement_active_investigations_total`: Open investigation dossiers.
+- `procurement_pipeline_runs_total`: Pipeline runs labeled by trigger type (`scheduled`, `manual`).
+- `procurement_pipeline_last_run_duration_seconds`: Execution duration of the last ingestion cycle.
+
+### 4.2 Structured JSON Logging
+Enable JSON logging in `.env` with `LOG_FORMAT=json`:
+```json
+{"timestamp": "2026-10-21T09:30:15.123456Z", "level": "INFO", "logger": "pipeline_job", "message": "Completed pipeline execution successfully in 1.45s.", "module": "pipeline_job", "lineno": 115}
 ```
 
 ---
 
-## 6. Running the Frontend Dashboard
+## 5. Automated Pipeline Ingestion & Rescoring
 
-1. Navigate to the frontend directory:
-   ```bash
-   cd frontend
-   ```
-2. Install npm dependencies:
-   ```bash
-   npm install
-   ```
-3. Launch the development server:
-   ```bash
-   npm run dev
-   ```
-4. Open your browser:
-   - **Public Landing Portal:** `http://localhost:3000`
-   - **Auditor Login:** `http://localhost:3000/login`
-   - **Auditor Dashboard:** `http://localhost:3000/overview`
-   - **Triage Queue:** `http://localhost:3000/investigations/queue`
-   - **Entity Network Explorer:** `http://localhost:3000/network`
+### 5.1 Recurring Scheduler
+The backend includes a built-in background scheduler (APScheduler) running every 6 hours (`SCHEDULER_INTERVAL_HOURS=6`). It recomputes risk scores, logs duration and counts, and updates gauges.
+
+### 5.2 Manual Pipeline Trigger via API
+```bash
+curl -X POST http://localhost:8000/api/v1/pipeline/run \
+  -H "Authorization: Bearer <SENIOR_AUDITOR_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"trigger_type": "manual"}'
+```
+
+---
+
+## 6. Database Backup & Disaster Recovery
+
+Comprehensive backup and restore scripts with gzip compression:
+
+```bash
+# Perform compressed backup
+python scripts/backup_db.py
+# (Backup written to backups/procurement_backup_YYYYMMDD_HHMMSS.sql.gz)
+
+# Restore from backup archive
+python scripts/restore_db.py backups/procurement_backup_20261021_082904.sql.gz
+
+# Or using Shell scripts (Linux/macOS)
+./scripts/backup_db.sh
+./scripts/restore_db.sh backups/procurement_backup_20261021_082904.sql.gz
+```
+
+---
+
+## 7. CI Pipeline & Quality Assurance
+
+The repository includes a strict GitHub Actions CI workflow (`.github/workflows/ci.yml`):
+- **Backend Quality:**
+  - `ruff check .` (Python linting)
+  - `ruff format --check .` (Formatting hygiene)
+  - `mypy backend src` (Static typing across 65 files)
+  - `pytest --cov=backend --cov-fail-under=70` (Fail build if backend coverage is < 70%)
+- **Frontend Quality:**
+  - `npm run lint` (Next.js ESLint)
+  - `npx tsc --noEmit` (TypeScript typecheck)
+  - `npm run build` (Next.js standalone production build)
+- **Container Build Check:** Multi-stage image build testing for `Dockerfile.backend` and `frontend/Dockerfile`.
+
+### Pre-commit Hooks
+Install pre-commit hooks locally:
+```bash
+pip install pre-commit
+pre-commit install
+```
+Enforces Ruff formatting, code hygiene, and secret scanning via Gitleaks before each commit.
+
+---
+
+## 8. Runbook & Operational Procedures
+
+For detailed instructions on deployment, database rollback, zero-downtime maintenance, and disaster recovery, consult the [Production Operations Runbook](docs/runbook.md).

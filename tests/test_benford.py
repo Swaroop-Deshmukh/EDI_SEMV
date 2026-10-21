@@ -1,13 +1,14 @@
 import math
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from src.features.benford import (
     BENFORD_FIRST_DIGIT_PROBS,
+    compute_benford_features,
     extract_first_digit,
     is_suspicious_round_number,
-    compute_benford_features,
 )
 
 
@@ -42,24 +43,51 @@ def test_compute_benford_features_output_contract():
     data = {
         "buyer_id": ["B1"] * 20 + ["B2"] * 10,
         "estimated_value": [
-            120000, 150000, 190000, 110000, 130000, 140000,
-            250000, 270000, 290000, 310000, 350000, 420000,
-            510000, 620000, 710000, 850000, 920000, 1000000,
-            1200000, 1400000,
-            900000, 950000, 980000, 910000, 920000, 930000,
-            940000, 960000, 970000, 990000
-        ]
+            120000,
+            150000,
+            190000,
+            110000,
+            130000,
+            140000,
+            250000,
+            270000,
+            290000,
+            310000,
+            350000,
+            420000,
+            510000,
+            620000,
+            710000,
+            850000,
+            920000,
+            1000000,
+            1200000,
+            1400000,
+            900000,
+            950000,
+            980000,
+            910000,
+            920000,
+            930000,
+            940000,
+            960000,
+            970000,
+            990000,
+        ],
     }
     df = pd.DataFrame(data)
     res = compute_benford_features(df, value_col="estimated_value", buyer_col="buyer_id")
-    
+
     expected_cols = [
-        "first_digit", "is_round_number", "digit_benford_dev",
-        "buyer_benford_mad", "benford_anomaly_score"
+        "first_digit",
+        "is_round_number",
+        "digit_benford_dev",
+        "buyer_benford_mad",
+        "benford_anomaly_score",
     ]
     for col in expected_cols:
         assert col in res.columns
-    
+
     assert len(res) == len(df)
     assert res["benford_anomaly_score"].between(0.0, 1.0).all()
     assert res["buyer_benford_mad"].min() >= 0.0

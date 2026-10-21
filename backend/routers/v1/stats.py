@@ -20,7 +20,9 @@ router = APIRouter(prefix="/stats", tags=["Stats"])
     description="Retrieve high-level procurement KPIs, total volume, risk band distribution percentages, and fiscal year trends. Requires authenticated auditor role.",
 )
 def read_overview_stats(
-    current_user: CurrentUser = Depends(require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)),
+    current_user: CurrentUser = Depends(
+        require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)
+    ),
     db: Session = Depends(get_db),
 ):
     return get_overview_stats(db=db)

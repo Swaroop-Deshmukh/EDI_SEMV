@@ -8,8 +8,9 @@ append-only audit log triggers, idempotent bulk loading, and search indexes.
 import os
 import subprocess
 from pathlib import Path
-import pytest
+
 import psycopg2
+import pytest
 from psycopg2 import errors
 
 from src.db.load_postgres import (
@@ -20,8 +21,7 @@ from src.db.load_postgres import (
 
 # Test database URL resolution
 TEST_DB_URL = os.getenv(
-    "TEST_DATABASE_URL",
-    os.getenv("DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:5433/procurement_test_db")
+    "TEST_DATABASE_URL", os.getenv("DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:5433/procurement_test_db")
 )
 
 
@@ -73,10 +73,23 @@ def test_alembic_upgrade_head():
     conn.close()
 
     expected_tables = {
-        "buyers", "tenders", "items", "tender_milestones", "suppliers",
-        "contracts", "tender_contract_link", "invoices", "invoice_items",
-        "roles", "users", "tender_scores", "score_drivers", "investigations",
-        "investigation_notes", "evidence", "audit_log",
+        "buyers",
+        "tenders",
+        "items",
+        "tender_milestones",
+        "suppliers",
+        "contracts",
+        "tender_contract_link",
+        "invoices",
+        "invoice_items",
+        "roles",
+        "users",
+        "tender_scores",
+        "score_drivers",
+        "investigations",
+        "investigation_notes",
+        "evidence",
+        "audit_log",
     }
     assert expected_tables.issubset(set(tables)), f"Missing tables: {expected_tables - set(tables)}"
 
@@ -126,7 +139,9 @@ def test_bulk_load_and_reconciliation():
 
     assert len(reconciliation) == 6
     for item in reconciliation:
-        assert item["status"] == "MATCH", f"Table {item['table_name']} mismatch: DB={item['db_rows']} CSV={item['csv_rows']}"
+        assert item["status"] == "MATCH", (
+            f"Table {item['table_name']} mismatch: DB={item['db_rows']} CSV={item['csv_rows']}"
+        )
         assert item["difference"] == 0
 
 

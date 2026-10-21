@@ -10,6 +10,7 @@ config/pipeline.yaml via src.config.
 
 import numpy as np
 import pandas as pd
+
 from src.config import config
 from src.features.benford import compute_benford_features
 from src.features.contract_splitting import compute_contract_splitting_features
@@ -48,9 +49,7 @@ def extract_all_features(
 
     # Timing rules must apply ONLY to valid windows (never to inverted or null dates)
     valid_window = df["submission_window_days"].notna()
-    df["is_rushed_submission"] = np.where(
-        valid_window & (df["submission_window_days"] < stat.rushed_window_days), 1, 0
-    )
+    df["is_rushed_submission"] = np.where(valid_window & (df["submission_window_days"] < stat.rushed_window_days), 1, 0)
     df["is_extremely_short_submission"] = np.where(
         valid_window & (df["submission_window_days"] < stat.extremely_short_window_days), 1, 0
     )
@@ -207,8 +206,12 @@ def extract_all_features(
         df[col] = split_df[col]
 
     drop_temp = [
-        "dt_published", "dt_bid_opening", "buyer_log_val_median",
-        "buyer_log_val_std", "cat_log_val_median", "cat_log_val_std"
+        "dt_published",
+        "dt_bid_opening",
+        "buyer_log_val_median",
+        "buyer_log_val_std",
+        "cat_log_val_median",
+        "cat_log_val_std",
     ]
     df = df.drop(columns=[c for c in drop_temp if c in df.columns])
 

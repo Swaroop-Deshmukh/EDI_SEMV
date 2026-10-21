@@ -3,11 +3,12 @@
 from datetime import datetime
 from typing import Optional, Tuple
 from uuid import UUID
-from sqlalchemy import desc, func, text, asc
+
+from sqlalchemy import asc, desc, func, text
 from sqlalchemy.orm import Session, joinedload
 
 from backend.core.errors import NotFoundError
-from backend.db.models import Buyer, Tender, TenderScore, Item, TenderMilestone, ScoreDriver
+from backend.db.models import Buyer, Item, ScoreDriver, Tender, TenderMilestone, TenderScore
 from backend.schemas.common import PaginatedResponse
 from backend.schemas.tender import (
     ItemSchema,
@@ -166,10 +167,18 @@ def get_tender_by_id(db: Session, tender_id: UUID) -> TenderDetail:
             risk_band=tender.score.risk_band,
             model_version=tender.score.model_version,
             scored_at=tender.score.scored_at,
-            score_ml_component=float(tender.score.score_ml_component) if tender.score.score_ml_component is not None else None,
-            score_competition_component=float(tender.score.score_competition_component) if tender.score.score_competition_component is not None else None,
-            score_timing_component=float(tender.score.score_timing_component) if tender.score.score_timing_component is not None else None,
-            score_forensic_component=float(tender.score.score_forensic_component) if tender.score.score_forensic_component is not None else None,
+            score_ml_component=float(tender.score.score_ml_component)
+            if tender.score.score_ml_component is not None
+            else None,
+            score_competition_component=float(tender.score.score_competition_component)
+            if tender.score.score_competition_component is not None
+            else None,
+            score_timing_component=float(tender.score.score_timing_component)
+            if tender.score.score_timing_component is not None
+            else None,
+            score_forensic_component=float(tender.score.score_forensic_component)
+            if tender.score.score_forensic_component is not None
+            else None,
             red_flags=tender.score.red_flags,
             audit_explanation=tender.score.audit_explanation,
         )

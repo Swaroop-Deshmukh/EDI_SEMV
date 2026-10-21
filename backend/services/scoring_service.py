@@ -2,6 +2,7 @@
 
 import os
 from typing import Dict, List, Optional
+
 import joblib
 import numpy as np
 import pandas as pd
@@ -125,7 +126,8 @@ def score_single_tender(request: TenderScoreRequest) -> TenderScoreResponse:
 
     timing_score = (
         feat_df["is_extremely_short_submission"].iloc[0] * r.timing.extremely_short_submission
-        + (feat_df["is_rushed_submission"].iloc[0] and not feat_df["is_extremely_short_submission"].iloc[0]) * r.timing.rushed_submission
+        + (feat_df["is_rushed_submission"].iloc[0] and not feat_df["is_extremely_short_submission"].iloc[0])
+        * r.timing.rushed_submission
         + feat_df["date_inversion_flag"].iloc[0] * r.timing.date_inversion
         + feat_df["is_published_weekend"].iloc[0] * r.timing.published_weekend
     )
@@ -138,12 +140,7 @@ def score_single_tender(request: TenderScoreRequest) -> TenderScoreResponse:
     timing_w = getattr(w, "timing", 0.20)
     forensic_w = getattr(w, "forensic", 0.20)
 
-    composite_score = (
-        model_w * ml_comp
-        + proc_w * comp_comp
-        + timing_w * timing_comp
-        + forensic_w * forensic_comp
-    )
+    composite_score = model_w * ml_comp + proc_w * comp_comp + timing_w * timing_comp + forensic_w * forensic_comp
     risk_score = round(float(np.clip(composite_score, 0.0, 100.0)), 1)
 
     # 4. Risk Band Calibration

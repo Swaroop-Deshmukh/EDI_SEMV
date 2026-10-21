@@ -7,17 +7,19 @@ corrupted sample data (duplicate keys, foreign key orphans, out-of-range values,
 """
 
 import uuid
+
 import pandas as pd
 import pandera.pandas as pa
 import pytest
+
 from src.cleaning.validation import (
-    validate_all_processed,
     BuyersSchema,
-    TendersSchema,
     ItemsSchema,
     MilestonesSchema,
-    check_foreign_key_integrity,
+    TendersSchema,
     check_dates_parseable,
+    check_foreign_key_integrity,
+    validate_all_processed,
 )
 
 
@@ -32,95 +34,103 @@ def valid_sample_datasets():
     item_id_2 = str(uuid.uuid4())
     milestone_id_1 = str(uuid.uuid4())
 
-    buyers_df = pd.DataFrame([
-        {
-            "buyer_id": buyer_id_1,
-            "buyer_name": "Public Works Department",
-            "department_code": "PWD",
-            "country": "India",
-        },
-        {
-            "buyer_id": buyer_id_2,
-            "buyer_name": "Water Resources Department",
-            "department_code": "WRD",
-            "country": "India",
-        },
-    ])
+    buyers_df = pd.DataFrame(
+        [
+            {
+                "buyer_id": buyer_id_1,
+                "buyer_name": "Public Works Department",
+                "department_code": "PWD",
+                "country": "India",
+            },
+            {
+                "buyer_id": buyer_id_2,
+                "buyer_name": "Water Resources Department",
+                "department_code": "WRD",
+                "country": "India",
+            },
+        ]
+    )
 
-    tenders_df = pd.DataFrame([
-        {
-            "tender_id": tender_id_1,
-            "ocid": "ocds-kjhdrl-2021_PWD_1_1",
-            "ocds_release_id": "ocds-kjhdrl-2021_PWD_1_1-2022-09-29",
-            "source_tender_id": "2021_PWD_1_1",
-            "buyer_id": buyer_id_1,
-            "title": "Road Construction Package A",
-            "stage": "AOC",
-            "procurement_method": "Open Tender",
-            "category": "Works",
-            "contract_type": "Item Rate",
-            "payment_mode": "Online",
-            "estimated_value": 4500000.0,
-            "number_of_tenderers": 4.0,
-            "duration_days": 90.0,
-            "allow_two_stage": False,
-            "allow_preferential": False,
-            "multi_currency": False,
-            "date_published": "2021-04-10T10:00:00",
-            "bid_opening_date": "2021-05-15T14:00:00",
-        },
-        {
-            "tender_id": tender_id_2,
-            "ocid": "ocds-kjhdrl-2021_WRD_2_1",
-            "ocds_release_id": "ocds-kjhdrl-2021_WRD_2_1-2022-09-29",
-            "source_tender_id": "2021_WRD_2_1",
-            "buyer_id": buyer_id_2,
-            "title": "Embankment Repair Work",
-            "stage": "Technical Evaluation",
-            "procurement_method": "Open Tender",
-            "category": "Works",
-            "contract_type": "Percentage",
-            "payment_mode": "Offline",
-            "estimated_value": None,
-            "number_of_tenderers": 2.0,
-            "duration_days": 45.0,
-            "allow_two_stage": False,
-            "allow_preferential": False,
-            "multi_currency": False,
-            "date_published": "2021-06-01T09:00:00",
-            "bid_opening_date": "2021-06-30T15:00:00",
-        },
-    ])
+    tenders_df = pd.DataFrame(
+        [
+            {
+                "tender_id": tender_id_1,
+                "ocid": "ocds-kjhdrl-2021_PWD_1_1",
+                "ocds_release_id": "ocds-kjhdrl-2021_PWD_1_1-2022-09-29",
+                "source_tender_id": "2021_PWD_1_1",
+                "buyer_id": buyer_id_1,
+                "title": "Road Construction Package A",
+                "stage": "AOC",
+                "procurement_method": "Open Tender",
+                "category": "Works",
+                "contract_type": "Item Rate",
+                "payment_mode": "Online",
+                "estimated_value": 4500000.0,
+                "number_of_tenderers": 4.0,
+                "duration_days": 90.0,
+                "allow_two_stage": False,
+                "allow_preferential": False,
+                "multi_currency": False,
+                "date_published": "2021-04-10T10:00:00",
+                "bid_opening_date": "2021-05-15T14:00:00",
+            },
+            {
+                "tender_id": tender_id_2,
+                "ocid": "ocds-kjhdrl-2021_WRD_2_1",
+                "ocds_release_id": "ocds-kjhdrl-2021_WRD_2_1-2022-09-29",
+                "source_tender_id": "2021_WRD_2_1",
+                "buyer_id": buyer_id_2,
+                "title": "Embankment Repair Work",
+                "stage": "Technical Evaluation",
+                "procurement_method": "Open Tender",
+                "category": "Works",
+                "contract_type": "Percentage",
+                "payment_mode": "Offline",
+                "estimated_value": None,
+                "number_of_tenderers": 2.0,
+                "duration_days": 45.0,
+                "allow_two_stage": False,
+                "allow_preferential": False,
+                "multi_currency": False,
+                "date_published": "2021-06-01T09:00:00",
+                "bid_opening_date": "2021-06-30T15:00:00",
+            },
+        ]
+    )
 
-    items_df = pd.DataFrame([
-        {
-            "item_id": item_id_1,
-            "tender_id": tender_id_1,
-            "description": "Bituminous Macadam surfacing",
-            "category": "Works",
-            "unit_price": None,
-            "quantity": None,
-        },
-        {
-            "item_id": item_id_2,
-            "tender_id": tender_id_2,
-            "description": "Earthwork excavation for embankment",
-            "category": "Works",
-            "unit_price": None,
-            "quantity": None,
-        },
-    ])
+    items_df = pd.DataFrame(
+        [
+            {
+                "item_id": item_id_1,
+                "tender_id": tender_id_1,
+                "description": "Bituminous Macadam surfacing",
+                "category": "Works",
+                "unit_price": None,
+                "quantity": None,
+            },
+            {
+                "item_id": item_id_2,
+                "tender_id": tender_id_2,
+                "description": "Earthwork excavation for embankment",
+                "category": "Works",
+                "unit_price": None,
+                "quantity": None,
+            },
+        ]
+    )
 
-    milestones_df = pd.DataFrame([
-        {
-            "milestone_id": milestone_id_1,
-            "tender_id": tender_id_1,
-            "code": "Bid Opening Date",
-            "type": "assessment",
-            "title": "Technical Bid Opening",
-            "due_date": None,
-        },
-    ])
+    milestones_df = pd.DataFrame(
+        [
+            {
+                "milestone_id": milestone_id_1,
+                "tender_id": tender_id_1,
+                "code": "Bid Opening Date",
+                "type": "assessment",
+                "title": "Technical Bid Opening",
+                "due_date": None,
+            },
+        ]
+    )
 
     return buyers_df, tenders_df, items_df, milestones_df
 

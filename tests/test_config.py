@@ -5,14 +5,16 @@ Unit tests for configuration loading, dataclass hierarchy, and schema validation
 """
 
 from pathlib import Path
+
 import pytest
+
 from src.config import (
-    load_pipeline_config,
     PipelineConfig,
-    _validate_config,
-    StatutoryThresholds,
-    ScoringWeights,
     RiskBands,
+    ScoringWeights,
+    StatutoryThresholds,
+    _validate_config,
+    load_pipeline_config,
 )
 
 
@@ -20,16 +22,30 @@ def test_default_config_loads_and_validates():
     """Verify default pipeline.yaml loads successfully and meets all validation rules."""
     cfg = load_pipeline_config()
     assert isinstance(cfg, PipelineConfig)
-    assert pytest.approx(
-        cfg.scoring.weights.model
-        + cfg.scoring.weights.procurement
-        + cfg.scoring.weights.timing
-        + cfg.scoring.weights.forensic,
-        rel=1e-5
-    ) == 1.00
-    assert 0 < cfg.features.statutory.extremely_short_window_days < cfg.features.statutory.short_window_days < cfg.features.statutory.standard_window_days
+    assert (
+        pytest.approx(
+            cfg.scoring.weights.model
+            + cfg.scoring.weights.procurement
+            + cfg.scoring.weights.timing
+            + cfg.scoring.weights.forensic,
+            rel=1e-5,
+        )
+        == 1.00
+    )
+    assert (
+        0
+        < cfg.features.statutory.extremely_short_window_days
+        < cfg.features.statutory.short_window_days
+        < cfg.features.statutory.standard_window_days
+    )
     assert 0.0 < cfg.model.isolation_forest.contamination < 0.5
-    assert 0.0 < cfg.scoring.risk_bands.medium_cutoff < cfg.scoring.risk_bands.high_cutoff < cfg.scoring.risk_bands.critical_cutoff <= 100.0
+    assert (
+        0.0
+        < cfg.scoring.risk_bands.medium_cutoff
+        < cfg.scoring.risk_bands.high_cutoff
+        < cfg.scoring.risk_bands.critical_cutoff
+        <= 100.0
+    )
 
 
 def test_config_rejects_invalid_weights():

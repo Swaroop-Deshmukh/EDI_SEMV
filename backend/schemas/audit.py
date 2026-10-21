@@ -3,11 +3,13 @@
 from datetime import datetime
 from typing import Any, Dict, Optional
 from uuid import UUID
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class AuditLogResponse(BaseModel):
     """Immutable audit trail record."""
+
     model_config = ConfigDict(from_attributes=True)
 
     log_id: UUID
@@ -25,6 +27,7 @@ class AuditLogResponse(BaseModel):
 
 class AuditLogCreate(BaseModel):
     """Internal model for capturing audit events."""
+
     user_id: Optional[UUID] = None
     action: str
     entity_type: str

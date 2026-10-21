@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
@@ -36,7 +37,9 @@ def list_tenders(
     date_to: Optional[datetime] = Query(default=None, description="Published date <= date_to"),
     min_value: Optional[float] = Query(default=None, ge=0.0, description="Minimum estimated value (INR)"),
     max_value: Optional[float] = Query(default=None, ge=0.0, description="Maximum estimated value (INR)"),
-    search: Optional[str] = Query(default=None, description="Full-text search query across tender title and description"),
+    search: Optional[str] = Query(
+        default=None, description="Full-text search query across tender title and description"
+    ),
     sort_by: str = Query(default="risk_score", pattern="^(risk_score|date_published|estimated_value|title)$"),
     sort_order: str = Query(default="desc", pattern="^(asc|desc)$"),
     current_user: CurrentUser = Depends(get_optional_user),

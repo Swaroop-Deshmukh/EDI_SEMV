@@ -1,6 +1,7 @@
 """SQLAlchemy 2.x declarative models matching the PostgreSQL database schema."""
 
 import uuid
+
 from sqlalchemy import (
     Boolean,
     Column,
@@ -181,15 +182,24 @@ class Investigation(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     tender = relationship("Tender", back_populates="investigations")
-    notes = relationship("InvestigationNote", back_populates="investigation", cascade="all, delete-orphan", order_by="InvestigationNote.created_at.desc()")
-    evidence = relationship("Evidence", back_populates="investigation", cascade="all, delete-orphan", order_by="Evidence.created_at.desc()")
+    notes = relationship(
+        "InvestigationNote",
+        back_populates="investigation",
+        cascade="all, delete-orphan",
+        order_by="InvestigationNote.created_at.desc()",
+    )
+    evidence = relationship(
+        "Evidence", back_populates="investigation", cascade="all, delete-orphan", order_by="Evidence.created_at.desc()"
+    )
 
 
 class InvestigationNote(Base):
     __tablename__ = "investigation_notes"
 
     note_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    investigation_id = Column(UUID(as_uuid=True), ForeignKey("investigations.investigation_id"), nullable=False, index=True)
+    investigation_id = Column(
+        UUID(as_uuid=True), ForeignKey("investigations.investigation_id"), nullable=False, index=True
+    )
     author_id = Column(UUID(as_uuid=True), ForeignKey("users.user_id"), nullable=True)
     note_text = Column(Text, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -202,7 +212,9 @@ class Evidence(Base):
     __tablename__ = "evidence"
 
     evidence_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    investigation_id = Column(UUID(as_uuid=True), ForeignKey("investigations.investigation_id"), nullable=False, index=True)
+    investigation_id = Column(
+        UUID(as_uuid=True), ForeignKey("investigations.investigation_id"), nullable=False, index=True
+    )
     file_name = Column(String(255), nullable=False)
     file_path = Column(Text, nullable=False)
     file_size_bytes = Column(Numeric(15, 0), nullable=True)
@@ -226,3 +238,18 @@ class AuditLog(Base):
     ip_address = Column(INET, nullable=True)
     user_agent = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class PipelineRun(Base):
+    __tablename__ = "pipeline_runs"
+
+    run_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    trigger_type = Column(String(50), default="scheduled", nullable=False)  # scheduled, manual, one_shot
+    status = Column(String(50), default="running", nullable=False, index=True)  # running, success, failed
+    started_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    duration_seconds = Column(Float, nullable=True)
+    records_ingested = Column(Integer, default=0)
+    records_scored = Column(Integer, default=0)
+    anomalies_detected = Column(Integer, default=0)
+    error_message = Column(Text, nullable=True)

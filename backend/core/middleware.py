@@ -4,6 +4,7 @@ import time
 import uuid
 from collections import defaultdict
 from typing import Dict, List
+
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -39,6 +40,30 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Process-Time"] = f"{process_time_ms:.2f}ms"
 
+        # Record Prometheus metrics (normalizing parameterized UUID paths)
+        try:
+            from backend.core.metrics import HTTP_REQUEST_DURATION_SECONDS, HTTP_REQUESTS_TOTAL
+
+            path_label = request.url.path
+            if path_label.startswith("/api/v1/tenders/"):
+                path_label = "/api/v1/tenders/{id}"
+            elif path_label.startswith("/api/v1/buyers/"):
+                path_label = "/api/v1/buyers/{id}"
+            elif path_label.startswith("/api/v1/investigations/"):
+                path_label = "/api/v1/investigations/{id}"
+
+            HTTP_REQUESTS_TOTAL.labels(
+                method=request.method,
+                endpoint=path_label,
+                status=str(response.status_code),
+            ).inc()
+            HTTP_REQUEST_DURATION_SECONDS.labels(
+                method=request.method,
+                endpoint=path_label,
+            ).observe(process_time_ms / 1000.0)
+        except Exception:
+            pass
+
         # Structured request logging
         logger.info(
             "[%s] %s %s -> %d (%.2f ms)",
@@ -47,6 +72,13 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             request.url.path,
             response.status_code,
             process_time_ms,
+            extra={
+                "request_id": request_id,
+                "method": request.method,
+                "path": request.url.path,
+                "status_code": response.status_code,
+                "duration_ms": process_time_ms,
+            },
         )
         return response
 
@@ -67,7 +99,12 @@ class InMemoryRateLimitMiddleware(BaseHTTPMiddleware):
 
         # Skip rate limiting for health/ready endpoints
         path = request.url.path
-        if path.endswith("/health") or path.endswith("/ready") or path.startswith("/docs") or path.startswith("/openapi"):
+        if (
+            path.endswith("/health")
+            or path.endswith("/ready")
+            or path.startswith("/docs")
+            or path.startswith("/openapi")
+        ):
             return await call_next(request)
 
         client_ip = request.client.host if request.client else "127.0.0.1"

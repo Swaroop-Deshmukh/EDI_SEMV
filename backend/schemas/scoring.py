@@ -1,6 +1,7 @@
 """Pydantic v2 schemas for real-time single tender risk scoring."""
 
 from typing import List, Optional
+
 from pydantic import BaseModel, Field
 
 
@@ -18,10 +19,14 @@ class TenderScoreRequest(BaseModel):
     procurement_method: str = Field("Open Tender", example="Open Tender")
     estimated_value: Optional[float] = Field(25000000.0, ge=0.0, example=25000000.0, description="Value in INR")
     number_of_tenderers: Optional[int] = Field(1, ge=0, example=1, description="Number of bids received")
-    submission_window_days: Optional[float] = Field(3.0, ge=0.0, example=3.0, description="Days between notice and bid deadline")
+    submission_window_days: Optional[float] = Field(
+        3.0, ge=0.0, example=3.0, description="Days between notice and bid deadline"
+    )
     duration_days: Optional[int] = Field(90, ge=1, example=90, description="Contract duration period in days")
     date_inversion_flag: Optional[int] = Field(0, ge=0, le=1, example=0, description="1 if published after bid opening")
-    is_published_weekend: Optional[int] = Field(0, ge=0, le=1, example=0, description="1 if published on Saturday or Sunday")
+    is_published_weekend: Optional[int] = Field(
+        0, ge=0, le=1, example=0, description="1 if published on Saturday or Sunday"
+    )
     stage: Optional[str] = Field("AOC", example="AOC", description="Tender lifecycle stage")
 
 

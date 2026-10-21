@@ -2,16 +2,19 @@
 
 import os
 from typing import Generator
+
 from sqlalchemy import create_engine
-from sqlalchemy.orm import declarative_base, sessionmaker, Session
+from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 from backend.core.config import settings
+
 
 def get_engine_url() -> str:
     url = os.getenv("DATABASE_URL") or settings.DATABASE_URL
     if url.startswith("postgres://"):
         url = url.replace("postgres://", "postgresql://", 1)
     return url
+
 
 engine = create_engine(
     get_engine_url(),

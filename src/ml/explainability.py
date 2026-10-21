@@ -13,10 +13,12 @@ Features:
 
 import json
 from typing import Any, List, Tuple
+
 import joblib
 import numpy as np
 import pandas as pd
 import shap
+
 from src.logger import get_logger
 
 logger = get_logger("explainability")
@@ -98,13 +100,15 @@ def extract_top_shap_drivers(
         feat = feature_names[idx]
         val = float(shap_row[idx])
         direction = "increases_anomaly_risk" if val < 0 else "reduces_anomaly_risk"
-        drivers.append({
-            "feature": feat,
-            "feature_name": FEATURE_HUMAN_NAMES.get(feat, feat),
-            "magnitude": round(abs(val), 4),
-            "shap_value": round(val, 4),
-            "direction": direction,
-        })
+        drivers.append(
+            {
+                "feature": feat,
+                "feature_name": FEATURE_HUMAN_NAMES.get(feat, feat),
+                "magnitude": round(abs(val), 4),
+                "shap_value": round(val, 4),
+                "direction": direction,
+            }
+        )
     return drivers
 
 
@@ -128,7 +132,9 @@ def generate_auditor_explanation(row: pd.Series, shap_drivers: List[dict] = None
         reasons.append("Zero tenderers recorded upon bid opening")
     elif row.get("is_single_bidder", 0) == 1:
         if row.get("clean_estimated_value", 0) >= 10_000_000:
-            reasons.append(f"Single-bidder participation pattern on a high-value contract (₹{row.get('clean_estimated_value', 0):,.0f})")
+            reasons.append(
+                f"Single-bidder participation pattern on a high-value contract (₹{row.get('clean_estimated_value', 0):,.0f})"
+            )
         else:
             reasons.append("Single-bidder participation pattern observed")
 
@@ -136,7 +142,9 @@ def generate_auditor_explanation(row: pd.Series, shap_drivers: List[dict] = None
     if row.get("date_inversion_flag", 0) == 1:
         reasons.append("Unusual timeline pattern: recorded bid opening date precedes publication date")
     elif row.get("is_extremely_short_submission", 0) == 1 and pd.notna(row.get("submission_window_days")):
-        reasons.append(f"Compressed submission window of {row.get('submission_window_days', 0):.1f} days (standard is 14–30 days)")
+        reasons.append(
+            f"Compressed submission window of {row.get('submission_window_days', 0):.1f} days (standard is 14–30 days)"
+        )
     elif row.get("is_rushed_submission", 0) == 1 and pd.notna(row.get("submission_window_days")):
         reasons.append(f"Shortened submission window of {row.get('submission_window_days', 0):.1f} days")
 
@@ -152,7 +160,9 @@ def generate_auditor_explanation(row: pd.Series, shap_drivers: List[dict] = None
         reasons.append("First-digit budget profile exhibits unusual deviation from Benford's Law distribution")
 
     if row.get("buyer_value_zscore", 0) > 2.5:
-        reasons.append(f"Contract value is {row.get('buyer_value_zscore', 0):.1f} standard deviations above normal for this procuring entity")
+        reasons.append(
+            f"Contract value is {row.get('buyer_value_zscore', 0):.1f} standard deviations above normal for this procuring entity"
+        )
 
     if not reasons:
         return "Standard compliant tender with no critical procedural or statistical deviations detected."
@@ -174,6 +184,7 @@ def compute_shap_explanations(
     feature_names = bundle["features"]
 
     from src.ml.train_models import _prepare_feature_matrix
+
     X = _prepare_feature_matrix(features_df, feature_names)
     X_scaled = scaler.transform(X)
 

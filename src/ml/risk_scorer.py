@@ -11,6 +11,7 @@ dynamically from config/pipeline.yaml via src.config.
 
 import numpy as np
 import pandas as pd
+
 from src.config import config
 
 
@@ -54,7 +55,8 @@ def calculate_composite_risk_scores(
     inversion_series = df["date_inversion_flag"] if "date_inversion_flag" in df.columns else 0.0
     timing_score = (
         df["is_extremely_short_submission"] * r.timing.extremely_short_submission
-        + (df["is_rushed_submission"] & (~df["is_extremely_short_submission"].astype(bool))) * r.timing.rushed_submission
+        + (df["is_rushed_submission"] & (~df["is_extremely_short_submission"].astype(bool)))
+        * r.timing.rushed_submission
         + inversion_series * r.timing.date_inversion
         + df["is_published_weekend"] * r.timing.published_weekend
         + df["is_abnormally_long_window"] * r.timing.abnormally_long_window
@@ -66,19 +68,15 @@ def calculate_composite_risk_scores(
         df["benford_anomaly_score"] * r.forensic.benford_anomaly
         + df["splitting_risk_score"] * r.forensic.splitting_risk
         + (df["buyer_value_zscore"] > r.forensic.buyer_zscore_cutoff).astype(int) * r.forensic.buyer_zscore_high
-        + (df["category_value_zscore"] > r.forensic.category_zscore_cutoff).astype(int) * r.forensic.category_zscore_high
+        + (df["category_value_zscore"] > r.forensic.category_zscore_cutoff).astype(int)
+        * r.forensic.category_zscore_high
     )
     forensic_comp = np.clip(forensic_score, 0.0, 100.0)
 
     # -------------------------------------------------------------
     # 2. Weighted Overall Composite Risk Score (0 - 100)
     # -------------------------------------------------------------
-    composite_risk = (
-        w.model * ml_comp
-        + w.procurement * comp_comp
-        + w.timing * timing_comp
-        + w.forensic * forensic_comp
-    )
+    composite_risk = w.model * ml_comp + w.procurement * comp_comp + w.timing * timing_comp + w.forensic * forensic_comp
 
     df["risk_score"] = np.round(np.clip(composite_risk, 0.0, 100.0), 1)
     df["score_ml_component"] = np.round(ml_comp, 1)

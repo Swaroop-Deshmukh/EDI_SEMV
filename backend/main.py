@@ -3,6 +3,7 @@
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -32,16 +33,35 @@ logger = get_logger("app")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan context for startup and shutdown procedures."""
-    logger.info("Starting up %s v%s in %s environment...", settings.APP_NAME, settings.APP_VERSION, settings.ENVIRONMENT)
+    logger.info(
+        "Starting up %s v%s in %s environment...", settings.APP_NAME, settings.APP_VERSION, settings.ENVIRONMENT
+    )
     # Preload model in background or cache
     try:
         from backend.services.scoring_service import get_loaded_model
+
         get_loaded_model()
         logger.info("Successfully loaded and cached machine learning model.")
     except Exception as exc:
         logger.warning("Model could not be pre-loaded at startup: %s", exc)
 
+    # Start automated background ingestion & rescoring scheduler
+    try:
+        from backend.core.scheduler import start_scheduler
+
+        start_scheduler()
+    except Exception as exc:
+        logger.warning("Background scheduler could not be started: %s", exc)
+
     yield
+
+    # Shutdown background scheduler
+    try:
+        from backend.core.scheduler import shutdown_scheduler
+
+        shutdown_scheduler()
+    except Exception:
+        pass
 
     logger.info("Shutting down %s...", settings.APP_NAME)
 
@@ -90,6 +110,15 @@ def create_app() -> FastAPI:
     # 3. Mount Routers
     # Direct root health & ready probes
     app.include_router(root_health_router)
+
+    from fastapi import Response
+
+    from backend.core.metrics import CONTENT_TYPE_LATEST, get_prometheus_metrics
+
+    @app.get("/metrics", include_in_schema=False)
+    def root_metrics():
+        return Response(content=get_prometheus_metrics(), media_type=CONTENT_TYPE_LATEST)
+
     # API v1 routes
     app.include_router(api_v1_router, prefix=settings.API_V1_PREFIX)
 
@@ -110,4 +139,5 @@ def export_openapi_schema(output_path: Path = Path("docs/openapi.json")) -> None
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run("backend.main:app", host="0.0.0.0", port=8000, reload=True)

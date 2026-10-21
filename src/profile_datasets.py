@@ -13,7 +13,9 @@ Usage:
 
 import json
 from pathlib import Path
+
 import pandas as pd
+
 from src.logger import get_logger
 
 logger = get_logger("profile_datasets")
@@ -213,11 +215,13 @@ def main():
 
     summary = profile_df[profile_df["column"] == "__SUMMARY__"][
         ["dataset", "row_count", "unique_count", "null_pct", "date_max"]
-    ].rename(columns={
-        "unique_count": "col_count",
-        "null_pct": "overall_null_pct_%",
-        "date_max": "note",
-    })
+    ].rename(
+        columns={
+            "unique_count": "col_count",
+            "null_pct": "overall_null_pct_%",
+            "date_max": "note",
+        }
+    )
     logger.info("Dataset-level Summary:\n%s", summary.to_string(index=False))
 
 

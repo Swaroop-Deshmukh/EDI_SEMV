@@ -75,9 +75,11 @@ def compute_benford_features(
         overall_counts = {}
 
     res["digit_benford_dev"] = res["first_digit"].map(
-        lambda d: abs(overall_counts.get(d, 0.0) - BENFORD_FIRST_DIGIT_PROBS.get(d, 0.0))
-        if pd.notna(d) and d in BENFORD_FIRST_DIGIT_PROBS
-        else 0.0
+        lambda d: (
+            abs(overall_counts.get(d, 0.0) - BENFORD_FIRST_DIGIT_PROBS.get(d, 0.0))
+            if pd.notna(d) and d in BENFORD_FIRST_DIGIT_PROBS
+            else 0.0
+        )
     )
 
     # 3. Buyer-level Benford MAD (Mean Absolute Deviation)
@@ -88,10 +90,7 @@ def compute_benford_features(
             digits = group["first_digit"].dropna()
             if len(digits) >= min_sample:
                 buyer_counts = digits.value_counts(normalize=True).to_dict()
-                mad = np.mean([
-                    abs(buyer_counts.get(d, 0.0) - BENFORD_FIRST_DIGIT_PROBS[d])
-                    for d in range(1, 10)
-                ])
+                mad = np.mean([abs(buyer_counts.get(d, 0.0) - BENFORD_FIRST_DIGIT_PROBS[d]) for d in range(1, 10)])
                 buyer_mad_dict[b_id] = float(mad)
             else:
                 buyer_mad_dict[b_id] = 0.0

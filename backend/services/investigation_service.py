@@ -2,10 +2,11 @@
 
 from typing import List, Optional
 from uuid import UUID
+
 from sqlalchemy import desc
 from sqlalchemy.orm import Session, joinedload
 
-from backend.core.errors import NotFoundError, BadRequestError
+from backend.core.errors import BadRequestError, NotFoundError
 from backend.db.models import AuditLog, Evidence, Investigation, InvestigationNote, Tender
 from backend.schemas.common import PaginatedResponse
 from backend.schemas.investigation import (
@@ -92,12 +93,9 @@ def get_investigations(
     tender_id: Optional[UUID] = None,
 ) -> PaginatedResponse[InvestigationResponse]:
     """Retrieve filtered, paginated list of auditor investigations."""
-    query = (
-        db.query(Investigation)
-        .options(
-            joinedload(Investigation.notes),
-            joinedload(Investigation.evidence),
-        )
+    query = db.query(Investigation).options(
+        joinedload(Investigation.notes),
+        joinedload(Investigation.evidence),
     )
 
     if status:
@@ -192,7 +190,10 @@ def update_investigation(
         inv.priority = data.priority.value
 
     if data.assigned_to is not None and data.assigned_to != inv.assigned_to:
-        changes["assigned_to"] = {"old": str(inv.assigned_to) if inv.assigned_to else None, "new": str(data.assigned_to)}
+        changes["assigned_to"] = {
+            "old": str(inv.assigned_to) if inv.assigned_to else None,
+            "new": str(data.assigned_to),
+        }
         inv.assigned_to = data.assigned_to
 
     if data.summary is not None and data.summary != inv.summary:

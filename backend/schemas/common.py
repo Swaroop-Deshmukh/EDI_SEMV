@@ -1,6 +1,7 @@
 """Common Pydantic v2 schemas: pagination, health, errors."""
 
 from typing import Generic, List, Optional, TypeVar
+
 from pydantic import BaseModel, Field
 
 T = TypeVar("T")

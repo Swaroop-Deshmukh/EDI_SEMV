@@ -16,16 +16,17 @@ Components:
 import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
 import numpy as np
 import pandas as pd
+from sklearn.ensemble import IsolationForest
+from sklearn.preprocessing import RobustScaler
 
 from src.config import config
 from src.features.build_features import extract_all_features
 from src.logger import get_logger
 from src.ml.risk_scorer import calculate_composite_risk_scores
 from src.ml.train_models import MODEL_FEATURES, _prepare_feature_matrix
-from sklearn.ensemble import IsolationForest
-from sklearn.preprocessing import RobustScaler
 
 logger = get_logger("evaluate")
 
@@ -99,7 +100,11 @@ def evaluate_seed_stability(
     mean_corr = round(float(np.mean(list(pairwise_corr.values()))), 4) if pairwise_corr else 1.0
     mean_jaccard = round(float(np.mean(list(pairwise_jaccard.values()))), 4) if pairwise_jaccard else 1.0
 
-    stability_assessment = "High Stability" if mean_jaccard >= 0.70 else ("Moderate Stability" if mean_jaccard >= 0.50 else "Low Stability")
+    stability_assessment = (
+        "High Stability"
+        if mean_jaccard >= 0.70
+        else ("Moderate Stability" if mean_jaccard >= 0.50 else "Low Stability")
+    )
 
     result = {
         "seeds_tested": target_seeds,
@@ -111,8 +116,13 @@ def evaluate_seed_stability(
         "consensus_flagged_count": len(consensus_set),
         "stability_assessment": stability_assessment,
     }
-    logger.info("Stability evaluation result: Mean Rank Corr = %.4f, Mean Top-%d Overlap = %.2f%% (%s)",
-                mean_corr, top_k, mean_jaccard * 100, stability_assessment)
+    logger.info(
+        "Stability evaluation result: Mean Rank Corr = %.4f, Mean Top-%d Overlap = %.2f%% (%s)",
+        mean_corr,
+        top_k,
+        mean_jaccard * 100,
+        stability_assessment,
+    )
     return result
 
 
@@ -189,8 +199,13 @@ def evaluate_weight_sensitivity(
         "mean_top_k_retention_pct": mean_retention,
         "sensitivity_assessment": sensitivity_status,
     }
-    logger.info("Weight sensitivity evaluation complete: Mean Corr = %.4f, Mean Top-%d Retention = %.1f%% (%s)",
-                mean_corr, top_k, mean_retention, sensitivity_status)
+    logger.info(
+        "Weight sensitivity evaluation complete: Mean Corr = %.4f, Mean Top-%d Retention = %.1f%% (%s)",
+        mean_corr,
+        top_k,
+        mean_retention,
+        sensitivity_status,
+    )
     return result
 
 
@@ -290,8 +305,9 @@ def evaluate_against_known_cases(
         "recall": recall,
         "f1_score": f1,
     }
-    logger.info("Ground-truth evaluation on %d cases: Precision=%.4f, Recall=%.4f, F1=%.4f",
-                len(merged), precision, recall, f1)
+    logger.info(
+        "Ground-truth evaluation on %d cases: Precision=%.4f, Recall=%.4f, F1=%.4f", len(merged), precision, recall, f1
+    )
     return result
 
 
@@ -406,8 +422,12 @@ def check_feature_drift(
         "overall_status": overall_status,
         "feature_metrics": feature_metrics,
     }
-    logger.info("Feature drift check finished: %d / %d features drifted (%s)",
-                len(drifting_features), len(feature_metrics), overall_status)
+    logger.info(
+        "Feature drift check finished: %d / %d features drifted (%s)",
+        len(drifting_features),
+        len(feature_metrics),
+        overall_status,
+    )
     return result
 
 
@@ -425,7 +445,9 @@ def run_model_evaluation(
     Writes outputs/model_evaluation_report.md.
     """
     logger.info("Starting comprehensive model evaluation suite...")
-    anomaly_scores = scored_df["ml_anomaly_score"].values if "ml_anomaly_score" in scored_df.columns else np.zeros(len(scored_df))
+    anomaly_scores = (
+        scored_df["ml_anomaly_score"].values if "ml_anomaly_score" in scored_df.columns else np.zeros(len(scored_df))
+    )
 
     stability_res = evaluate_seed_stability(features_df, top_k=config.evaluation.top_k_stability)
     sensitivity_res = evaluate_weight_sensitivity(features_df, anomaly_scores, top_k=config.evaluation.top_k_stability)
@@ -457,7 +479,7 @@ def _write_evaluation_report(eval_data: Dict[str, Any], filepath: str) -> None:
         "",
         "## 1. Executive Summary",
         "",
-        f"- **Seed Stability Status**: {stab['stability_assessment']} (Mean Spearman Rho: {stab['mean_spearman_rank_correlation']:.4f}, Mean Top-{stab['top_k_evaluated']} Jaccard Overlap: {stab['mean_top_k_jaccard_overlap']*100:.1f}%)",
+        f"- **Seed Stability Status**: {stab['stability_assessment']} (Mean Spearman Rho: {stab['mean_spearman_rank_correlation']:.4f}, Mean Top-{stab['top_k_evaluated']} Jaccard Overlap: {stab['mean_top_k_jaccard_overlap'] * 100:.1f}%)",
         f"- **Weight Sensitivity Status**: {sens['sensitivity_assessment']} (Mean Spearman Rho: {sens['mean_rank_correlation_to_baseline']:.4f}, Mean Top-{config.evaluation.top_k_stability} Retention: {sens['mean_top_k_retention_pct']:.1f}%)",
         f"- **Ground-Truth Label Benchmark**: {lbl['status'].upper()} ({lbl.get('reason', 'N/A')})",
         f"- **Feature Distribution Drift**: {drf['overall_status']} (0 drifting features in baseline verification)",
@@ -484,17 +506,19 @@ def _write_evaluation_report(eval_data: Dict[str, Any], filepath: str) -> None:
         jacc = stab["pairwise_jaccard_overlaps"].get(pair, 0.0) * 100.0
         lines.append(f"| `{pair}` | {corr:.4f} | {jacc:.1f}% |")
 
-    lines.extend([
-        "",
-        f"**Consensus Flagged Tenders**: {stab['consensus_flagged_count']} tenders are ranked in the Top 100 across all {len(stab['seeds_tested'])} tested random seeds.",
-        "",
-        "---",
-        "",
-        "## 4. Scoring Weight Sensitivity Analysis",
-        "",
-        "| Weight Scenario | Model Wt | Proc Wt | Timing Wt | Forensic Wt | Spearman Rho to Baseline | Top-100 Retention (%) |",
-        "|---|---|---|---|---|---|---|",
-    ])
+    lines.extend(
+        [
+            "",
+            f"**Consensus Flagged Tenders**: {stab['consensus_flagged_count']} tenders are ranked in the Top 100 across all {len(stab['seeds_tested'])} tested random seeds.",
+            "",
+            "---",
+            "",
+            "## 4. Scoring Weight Sensitivity Analysis",
+            "",
+            "| Weight Scenario | Model Wt | Proc Wt | Timing Wt | Forensic Wt | Spearman Rho to Baseline | Top-100 Retention (%) |",
+            "|---|---|---|---|---|---|---|",
+        ]
+    )
 
     for sc_name, sc_data in sens["scenarios"].items():
         w = sc_data["weights"]
@@ -502,21 +526,23 @@ def _write_evaluation_report(eval_data: Dict[str, Any], filepath: str) -> None:
             f"| `{sc_name}` | {w['model']:.2f} | {w['procurement']:.2f} | {w['timing']:.2f} | {w['forensic']:.2f} | {sc_data['spearman_rank_corr_to_baseline']:.4f} | {sc_data['top_k_retention_pct']:.1f}% |"
         )
 
-    lines.extend([
-        "",
-        "---",
-        "",
-        "## 5. Ground-Truth Benchmarking Status",
-        "",
-        f"- **Labels File**: `{lbl['labels_file']}`",
-        f"- **Precision**: {lbl['precision']}",
-        f"- **Recall**: {lbl['recall']}",
-        f"- **F1 Score**: {lbl['f1_score']}",
-        f"- **Matched Labeled Cases**: {lbl.get('labeled_cases_count', 0)}",
-        "",
-        "> [!NOTE]",
-        "> When ground-truth vigilance enquiry or CAG audit outcomes are provided, precision and recall will be automatically evaluated at the standard risk threshold.",
-    ])
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "## 5. Ground-Truth Benchmarking Status",
+            "",
+            f"- **Labels File**: `{lbl['labels_file']}`",
+            f"- **Precision**: {lbl['precision']}",
+            f"- **Recall**: {lbl['recall']}",
+            f"- **F1 Score**: {lbl['f1_score']}",
+            f"- **Matched Labeled Cases**: {lbl.get('labeled_cases_count', 0)}",
+            "",
+            "> [!NOTE]",
+            "> When ground-truth vigilance enquiry or CAG audit outcomes are provided, precision and recall will be automatically evaluated at the standard risk threshold.",
+        ]
+    )
 
     Path(filepath).parent.mkdir(parents=True, exist_ok=True)
     with open(filepath, "w", encoding="utf-8") as f:

@@ -1,16 +1,28 @@
 """Router for health and readiness probes."""
 
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, status
+
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.core.config import settings
 from backend.core.errors import AppException
+from backend.core.metrics import CONTENT_TYPE_LATEST, get_prometheus_metrics
 from backend.db.session import get_db
 from backend.schemas.common import HealthResponse
 
 router = APIRouter(tags=["Health"])
+
+
+@router.get(
+    "/metrics",
+    summary="Prometheus telemetry metrics",
+    description="Returns system and domain metrics in Prometheus format.",
+    include_in_schema=False,
+)
+def prometheus_metrics():
+    return Response(content=get_prometheus_metrics(), media_type=CONTENT_TYPE_LATEST)
 
 
 @router.get(

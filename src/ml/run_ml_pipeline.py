@@ -16,6 +16,7 @@ import os
 import sys
 import time
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -226,11 +227,7 @@ def generate_audit_report(df: pd.DataFrame, report_path: str, elapsed_sec: float
         .reset_index()
     )
     buyer_risk["risk_ratio"] = (buyer_risk["high_critical_count"] / buyer_risk["total_tenders"]) * 100.0
-    top_buyers = (
-        buyer_risk[buyer_risk["total_tenders"] >= 50]
-        .sort_values(by="risk_ratio", ascending=False)
-        .head(10)
-    )
+    top_buyers = buyer_risk[buyer_risk["total_tenders"] >= 50].sort_values(by="risk_ratio", ascending=False).head(10)
 
     all_flags = []
     for f in df["red_flags"].dropna():
@@ -252,10 +249,10 @@ def generate_audit_report(df: pd.DataFrame, report_path: str, elapsed_sec: float
         "",
         "| Risk Band | Score Range | Tender Count | % of Tenders | Total Value (INR) | % of Total Value |",
         "|---|---|---|---|---|---|",
-        f"| **Critical** | 75.0 – 100.0 | {crit_count:,} | {crit_count/total*100:.1f}% | ₹{crit_val:,.2f} | {crit_val/max(total_val,1)*100:.1f}% |",
-        f"| **High** | 55.0 – 74.9 | {high_count:,} | {high_count/total*100:.1f}% | ₹{high_val:,.2f} | {high_val/max(total_val,1)*100:.1f}% |",
-        f"| **Medium** | 30.0 – 54.9 | {med_count:,} | {med_count/total*100:.1f}% | ₹{med_val:,.2f} | {med_val/max(total_val,1)*100:.1f}% |",
-        f"| **Low** | 0.0 – 29.9 | {low_count:,} | {low_count/total*100:.1f}% | ₹{low_val:,.2f} | {low_val/max(total_val,1)*100:.1f}% |",
+        f"| **Critical** | 75.0 – 100.0 | {crit_count:,} | {crit_count / total * 100:.1f}% | ₹{crit_val:,.2f} | {crit_val / max(total_val, 1) * 100:.1f}% |",
+        f"| **High** | 55.0 – 74.9 | {high_count:,} | {high_count / total * 100:.1f}% | ₹{high_val:,.2f} | {high_val / max(total_val, 1) * 100:.1f}% |",
+        f"| **Medium** | 30.0 – 54.9 | {med_count:,} | {med_count / total * 100:.1f}% | ₹{med_val:,.2f} | {med_val / max(total_val, 1) * 100:.1f}% |",
+        f"| **Low** | 0.0 – 29.9 | {low_count:,} | {low_count / total * 100:.1f}% | ₹{low_val:,.2f} | {low_val / max(total_val, 1) * 100:.1f}% |",
         "",
         "---",
         "",
@@ -266,49 +263,57 @@ def generate_audit_report(df: pd.DataFrame, report_path: str, elapsed_sec: float
     ]
 
     for flag_name, count in flag_series.items():
-        lines.append(f"| `{flag_name}` | {count:,} | {count/total*100:.1f}% | Unusual procurement pattern |")
+        lines.append(f"| `{flag_name}` | {count:,} | {count / total * 100:.1f}% | Unusual procurement pattern |")
 
-    lines.extend([
-        "",
-        "---",
-        "",
-        "## 3. Top 10 Highest Risk Tenders Requiring Immediate Audit",
-        "",
-        "| Rank | Tender ID / OCID | Buyer Department | Estimated Value (INR) | Bidders | Window (Days) | Risk Score | Risk Band | Primary Risk Indicator |",
-        "|---|---|---|---|---|---|---|---|---|",
-    ])
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "## 3. Top 10 Highest Risk Tenders Requiring Immediate Audit",
+            "",
+            "| Rank | Tender ID / OCID | Buyer Department | Estimated Value (INR) | Bidders | Window (Days) | Risk Score | Risk Band | Primary Risk Indicator |",
+            "|---|---|---|---|---|---|---|---|---|",
+        ]
+    )
 
     for idx, (_, row) in enumerate(top_tenders.iterrows(), 1):
-        window_str = f"{row['submission_window_days']:.1f}" if pd.notna(row["submission_window_days"]) else "NULL (Inverted)"
+        window_str = (
+            f"{row['submission_window_days']:.1f}" if pd.notna(row["submission_window_days"]) else "NULL (Inverted)"
+        )
         lines.append(
             f"| {idx} | `{row['source_tender_id']}` | {row['buyer_name'][:30]} | ₹{row['clean_estimated_value']:,.0f} | {int(row['num_tenderers_clean'])} | {window_str} | **{row['risk_score']}** | `{row['risk_band']}` | {row['audit_explanation'][:100]}... |"
         )
 
-    lines.extend([
-        "",
-        "---",
-        "",
-        "## 4. Top Procuring Entities with Highest Anomaly Rates (Min 50 Tenders)",
-        "",
-        "| Procuring Department | Total Tenders | High/Critical Count | Anomaly Rate (%) | Total Spend (INR) |",
-        "|---|---|---|---|---|",
-    ])
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "## 4. Top Procuring Entities with Highest Anomaly Rates (Min 50 Tenders)",
+            "",
+            "| Procuring Department | Total Tenders | High/Critical Count | Anomaly Rate (%) | Total Spend (INR) |",
+            "|---|---|---|---|---|",
+        ]
+    )
 
     for _, row in top_buyers.iterrows():
         lines.append(
             f"| {row['buyer_name'][:40]} | {row['total_tenders']:,} | {row['high_critical_count']:,} | **{row['risk_ratio']:.1f}%** | ₹{row['total_value']:,.0f} |"
         )
 
-    lines.extend([
-        "",
-        "---",
-        "",
-        "## 5. Model & Architecture Specifications",
-        "",
-        "- **Model Architecture**: Unsupervised Isolation Forest (`n_estimators=200`, `contamination=0.05`) with SHAP TreeExplainer feature attributions.",
-        "- **Explainable AI**: Top 3 SHAP drivers (feature name, direction, magnitude) persisted per tender in `data/scored/tenders_scored.csv`.",
-        "- **Model Artifacts**: Versioned under `models/` with configuration metadata descriptor.",
-    ])
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "## 5. Model & Architecture Specifications",
+            "",
+            "- **Model Architecture**: Unsupervised Isolation Forest (`n_estimators=200`, `contamination=0.05`) with SHAP TreeExplainer feature attributions.",
+            "- **Explainable AI**: Top 3 SHAP drivers (feature name, direction, magnitude) persisted per tender in `data/scored/tenders_scored.csv`.",
+            "- **Model Artifacts**: Versioned under `models/` with configuration metadata descriptor.",
+        ]
+    )
 
     with open(report_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))

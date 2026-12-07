@@ -91,8 +91,8 @@ class LocalJWTProvider(BaseOIDCProvider):
             {
                 "iat": int(now.timestamp()),
                 "exp": int(expire.timestamp()),
-                "iss": settings.OIDC_ISSUER,
-                "aud": settings.OIDC_AUDIENCE,
+                "iss": settings.APP_TOKEN_ISSUER,
+                "aud": settings.APP_TOKEN_AUDIENCE,
             }
         )
         return jwt.encode(payload, self.secret_key, algorithm=self.algorithm)
@@ -103,7 +103,8 @@ class LocalJWTProvider(BaseOIDCProvider):
                 token,
                 self.secret_key,
                 algorithms=[self.algorithm],
-                options={"verify_aud": False},  # Flexible for dev/staging
+                audience=settings.APP_TOKEN_AUDIENCE,
+                issuer=settings.APP_TOKEN_ISSUER,
             )
             return claims
         except jwt.ExpiredSignatureError:
@@ -120,33 +121,12 @@ class LocalJWTProvider(BaseOIDCProvider):
             )
 
 
-class KeycloakOIDCProvider(BaseOIDCProvider):
-    """OIDC Provider implementation for Keycloak or State SSO (Assam e-Pramaan)."""
-
-    def __init__(self, issuer: str, audience: str, jwks_uri: Optional[str] = None):
-        self.issuer = issuer
-        self.audience = audience
-        self.jwks_uri = jwks_uri
-
-    def issue_token(self, claims: Dict[str, Any], expires_delta: Optional[timedelta] = None) -> str:
-        # In full production Keycloak flow, tokens are issued by Keycloak Identity Provider
-        local_fallback = LocalJWTProvider(settings.JWT_SECRET_KEY)
-        return local_fallback.issue_token(claims, expires_delta)
-
-    def verify_token(self, token: str) -> Dict[str, Any]:
-        # Validates JWT claims; in production checks JWKS endpoint
-        local_fallback = LocalJWTProvider(settings.JWT_SECRET_KEY)
-        return local_fallback.verify_token(token)
-
-
 def get_auth_provider() -> BaseOIDCProvider:
-    """Factory returning configured auth provider based on system settings."""
-    if settings.AUTH_PROVIDER.lower() == "keycloak_oidc":
-        return KeycloakOIDCProvider(
-            issuer=settings.OIDC_ISSUER,
-            audience=settings.OIDC_AUDIENCE,
-            jwks_uri=settings.OIDC_JWKS_URI,
-        )
+    """Issuer/verifier for this API's own session tokens.
+
+    External SSO (backend.core.oidc) only proves identity; after it succeeds the API still
+    issues its own session token, so every request is verified the same way.
+    """
     return LocalJWTProvider(secret_key=settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 

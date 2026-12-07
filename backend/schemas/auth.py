@@ -35,11 +35,20 @@ class TokenResponse(BaseModel):
 
 
 class SSOCallbackRequest(BaseModel):
-    """State SSO / Keycloak OIDC authorization code exchange payload."""
+    """Authorization code and state returned by the identity provider redirect."""
 
-    code: str
-    state: Optional[str] = None
-    redirect_uri: Optional[str] = None
+    code: str = Field(..., min_length=1, max_length=4096)
+    state: str = Field(..., min_length=1, max_length=4096)
+
+
+class SSOConfigResponse(BaseModel):
+    enabled: bool
+    provider_name: str
+
+
+class SSOAuthorizeResponse(BaseModel):
+    authorization_url: str
+    state: str
 
 
 class RolePermissionInfo(BaseModel):

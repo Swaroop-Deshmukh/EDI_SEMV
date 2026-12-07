@@ -94,3 +94,5 @@ class TenderDetail(TenderListItem):
     drivers: List[ScoreDriverSchema] = []
     items: List[ItemSchema] = []
     milestones: List[MilestoneSchema] = []
+    peer_percentile: Optional[float] = None
+    active_case_id: Optional[UUID] = None

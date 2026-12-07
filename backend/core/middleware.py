@@ -2,8 +2,7 @@
 
 import time
 import uuid
-from collections import defaultdict
-from typing import Dict, List
+from typing import Optional
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -11,6 +10,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from backend.core.config import settings
 from backend.core.errors import RateLimitExceededError
 from backend.core.logging import get_logger
+from backend.core.rate_limit import RateLimiter, build_rate_limiter
 
 logger = get_logger("middleware")
 
@@ -83,50 +83,45 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         return response
 
 
-class InMemoryRateLimitMiddleware(BaseHTTPMiddleware):
-    """Sliding-window IP rate limiter."""
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    """Per-client-IP request limit. Storage is in-memory or Redis (see backend.core.rate_limit)."""
 
-    def __init__(self, app, requests_per_minute: int = 300, enabled: bool = True):
+    EXEMPT_PREFIXES = ("/docs", "/openapi", "/redoc")
+
+    def __init__(
+        self,
+        app,
+        requests_per_minute: int = 300,
+        enabled: bool = True,
+        limiter: Optional[RateLimiter] = None,
+    ):
         super().__init__(app)
         self.requests_per_minute = requests_per_minute
         self.enabled = enabled
-        self.window_seconds = 60
-        self.ip_history: Dict[str, List[float]] = defaultdict(list)
+        self.limiter = limiter or build_rate_limiter(requests_per_minute, settings.REDIS_URL)
 
     async def dispatch(self, request: Request, call_next):
-        if not self.enabled:
+        if not self.enabled or not settings.RATE_LIMIT_ENABLED:
             return await call_next(request)
 
-        # Skip rate limiting for health/ready endpoints
         path = request.url.path
-        if (
-            path.endswith("/health")
-            or path.endswith("/ready")
-            or path.startswith("/docs")
-            or path.startswith("/openapi")
-        ):
+        if path.endswith("/health") or path.endswith("/ready") or path.startswith(self.EXEMPT_PREFIXES):
             return await call_next(request)
 
         client_ip = request.client.host if request.client else "127.0.0.1"
-        now = time.time()
-        cutoff = now - self.window_seconds
-
-        # Clean old timestamps
-        history = [ts for ts in self.ip_history[client_ip] if ts > cutoff]
-        self.ip_history[client_ip] = history
-
-        remaining = max(0, self.requests_per_minute - len(history))
-
-        if len(history) >= self.requests_per_minute:
+        allowed, remaining = self.limiter.hit(client_ip)
+        if not allowed:
             logger.warning("Rate limit exceeded for IP %s", client_ip)
             raise RateLimitExceededError()
 
-        self.ip_history[client_ip].append(now)
-
         response: Response = await call_next(request)
-        response.headers["X-RateLimit-Limit"] = str(self.requests_per_minute)
-        response.headers["X-RateLimit-Remaining"] = str(remaining - 1 if remaining > 0 else 0)
+        response.headers["X-RateLimit-Limit"] = str(self.limiter.limit)
+        response.headers["X-RateLimit-Remaining"] = str(remaining)
         return response
+
+
+# Backwards-compatible name used by earlier phases.
+InMemoryRateLimitMiddleware = RateLimitMiddleware
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):

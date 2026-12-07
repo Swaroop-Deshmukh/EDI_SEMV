@@ -1,222 +1,248 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Search, Bell, Shield, User, ChevronDown, LogOut, Check, Globe } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { Search, Bell, Shield, ChevronDown, LogOut, Check, Globe, Menu as MenuIcon, Moon, Sun, Settings, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { UserRole } from '@/types';
 import { useTranslation } from '@/i18n/LanguageContext';
 import { Locale } from '@/i18n/translations';
+import { useTheme } from '@/lib/theme';
+import { Menu, MenuItem, MenuLabel } from '@/components/ui/Menu';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { NotificationsDrawer } from './NotificationsDrawer';
 
-export const Header: React.FC = () => {
+const LANGUAGES: { code: Locale; label: string; nativeName: string }[] = [
+  { code: 'en', label: 'English', nativeName: 'English' },
+  { code: 'hi', label: 'Hindi', nativeName: 'हिन्दी' },
+  { code: 'as', label: 'Assamese', nativeName: 'অসমীয়া' },
+];
+
+function initials(name: string): string {
+  return name
+    .replace(/^Dr\.?\s+/i, '')
+    .split(/\s+/)
+    .map((n) => n[0])
+    .join('')
+    .substring(0, 2)
+    .toUpperCase();
+}
+
+const iconButton =
+  'grid h-9 w-9 place-items-center rounded-lg border border-line bg-surface-2/70 text-ink-2 transition-colors hover:border-accent/40 hover:text-ink';
+
+export const Header: React.FC<{ onOpenNav?: () => void }> = ({ onOpenNav }) => {
   const router = useRouter();
-  const { currentUser, activeRole, switchRole, logout } = useAuth();
+  const queryClient = useQueryClient();
+  const { currentUser, activeRole, switchRole, logout, isDemoMode } = useAuth();
   const { locale, setLocale, t } = useTranslation();
+  const { theme, toggle: toggleTheme } = useTheme();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
-  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
-  const [isRoleMenuOpen, setIsRoleMenuOpen] = useState(false);
-  const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
+
+  // Ctrl/⌘ + K opens global search from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const handleLogout = () => {
     logout();
+    queryClient.clear();
     router.push('/');
   };
 
-  const languages: { code: Locale; label: string; nativeName: string }[] = [
-    { code: 'en', label: 'English', nativeName: 'English' },
-    { code: 'hi', label: 'Hindi', nativeName: 'हिन्दी' },
-    { code: 'as', label: 'Assamese', nativeName: 'অসমীয়া' },
-  ];
+  const handleSwitchRole = async (role: UserRole) => {
+    const result = await switchRole(role);
+    if (result.ok) {
+      // Responses differ by role (PII masking, permissions), so drop everything cached.
+      queryClient.clear();
+    } else if (result.error) {
+      window.alert(result.error);
+    }
+  };
 
   return (
     <>
       <header
-        className="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-4 shrink-0 shadow-2xs z-20"
+        className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-canvas/70 px-4 backdrop-blur-xl md:px-6"
         role="banner"
       >
-        {/* Left: Global Search Trigger */}
-        <div className="flex-1 max-w-lg">
-          <button
-            onClick={() => setIsSearchOpen(true)}
-            aria-label="Open global search dialog"
-            className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-slate-500 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-md transition-colors text-left focus:outline-none focus:ring-2 focus:ring-slate-900"
-          >
-            <div className="flex items-center gap-2">
-              <Search className="w-4 h-4 text-slate-400" aria-hidden="true" />
-              <span>{t.searchPlaceholder}</span>
-            </div>
-            <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-2xs font-mono bg-white text-slate-500 rounded border border-slate-300">
-              Ctrl K
-            </kbd>
+        {onOpenNav && (
+          <button onClick={onOpenNav} className={`${iconButton} lg:hidden`} aria-label="Open navigation menu">
+            <MenuIcon className="h-4 w-4" />
           </button>
-        </div>
+        )}
 
-        {/* Right: Controls */}
-        <div className="flex items-center gap-2.5">
-          {/* Language Switcher */}
-          <div className="relative">
-            <button
-              onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
-              aria-expanded={isLangMenuOpen}
-              aria-haspopup="true"
-              aria-label="Change language"
-              className="flex items-center gap-1.5 px-2.5 py-1 text-2xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-slate-900"
-            >
-              <Globe className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
-              <span className="font-semibold text-slate-900 uppercase">{locale}</span>
-              <ChevronDown className="w-3 h-3 text-slate-500" aria-hidden="true" />
-            </button>
+        {/* Command search */}
+        <button
+          onClick={() => setIsSearchOpen(true)}
+          aria-label="Open global search dialog"
+          className="group flex h-9 max-w-md flex-1 items-center gap-2.5 rounded-lg border border-line bg-surface-2/70 px-3 text-left text-xs text-ink-3 transition-colors hover:border-accent/40"
+        >
+          <Search className="h-4 w-4 text-ink-3 group-hover:text-accent" aria-hidden="true" />
+          <span className="truncate">{t.searchPlaceholder}</span>
+          <kbd className="ml-auto hidden items-center gap-0.5 rounded-md border border-line bg-surface px-1.5 py-0.5 font-mono text-3xs text-ink-3 sm:inline-flex">
+            Ctrl K
+          </kbd>
+        </button>
 
-            {isLangMenuOpen && (
-              <div
-                className="absolute right-0 mt-1 w-44 bg-white border border-slate-200 rounded-md shadow-lg py-1 z-50 text-xs"
-                role="menu"
-                onMouseLeave={() => setIsLangMenuOpen(false)}
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            onClick={toggleTheme}
+            className={iconButton}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
+          <Menu
+            label="Language"
+            width="w-48"
+            trigger={({ open, toggle }) => (
+              <button
+                onClick={toggle}
+                aria-expanded={open}
+                aria-haspopup="menu"
+                aria-label="Change language"
+                className={`${iconButton} w-auto gap-1.5 px-2.5`}
               >
-                <div className="px-3 py-1.5 text-2xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100">
-                  Select Language
-                </div>
-                {languages.map((l) => (
-                  <button
+                <Globe className="h-4 w-4" aria-hidden="true" />
+                <span className="text-2xs font-bold uppercase">{locale}</span>
+              </button>
+            )}
+          >
+            {(close) => (
+              <>
+                <MenuLabel>Language</MenuLabel>
+                {LANGUAGES.map((l) => (
+                  <MenuItem
                     key={l.code}
-                    role="menuitem"
-                    onClick={() => {
+                    active={locale === l.code}
+                    onSelect={() => {
                       setLocale(l.code);
-                      setIsLangMenuOpen(false);
+                      close();
                     }}
-                    className="w-full px-3 py-2 text-left flex items-center justify-between hover:bg-slate-50 text-slate-700 transition-colors"
                   >
-                    <span>{l.nativeName} ({l.label})</span>
-                    {locale === l.code && <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />}
-                  </button>
+                    <span className="flex-1">{l.nativeName}</span>
+                    <span className="text-3xs text-ink-3">{l.label}</span>
+                    {locale === l.code && <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />}
+                  </MenuItem>
                 ))}
-              </div>
+              </>
             )}
-          </div>
+          </Menu>
 
-          {/* Role Switcher */}
-          <div className="relative">
-            <button
-              onClick={() => setIsRoleMenuOpen(!isRoleMenuOpen)}
-              aria-expanded={isRoleMenuOpen}
-              aria-haspopup="true"
-              aria-label="Change active role"
-              className="flex items-center gap-1.5 px-2.5 py-1 text-2xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-slate-900"
+          {isDemoMode && (
+            <Menu
+              label="Demo persona"
+              width="w-60"
+              trigger={({ open, toggle }) => (
+                <button
+                  onClick={toggle}
+                  aria-expanded={open}
+                  aria-haspopup="menu"
+                  aria-label="Change active role"
+                  className={`${iconButton} hidden w-auto gap-1.5 px-2.5 sm:flex`}
+                >
+                  <Shield className="h-4 w-4 text-accent" aria-hidden="true" />
+                  <span className="text-2xs font-semibold text-ink">{activeRole}</span>
+                  <ChevronDown className="h-3 w-3" aria-hidden="true" />
+                </button>
+              )}
             >
-              <Shield className="w-3.5 h-3.5 text-slate-800" aria-hidden="true" />
-              <span className="hidden sm:inline text-slate-500">{t.role}:</span>
-              <span className="font-semibold text-slate-900">{activeRole}</span>
-              <ChevronDown className="w-3 h-3 text-slate-500" aria-hidden="true" />
-            </button>
+              {(close) => (
+                <>
+                  <MenuLabel>Switch demo persona</MenuLabel>
+                  {(['Auditor', 'Senior Auditor', 'Administrator'] as UserRole[]).map((role) => (
+                    <MenuItem
+                      key={role}
+                      active={activeRole === role}
+                      onSelect={() => {
+                        close();
+                        handleSwitchRole(role);
+                      }}
+                    >
+                      <span className="flex-1">{role}</span>
+                      {activeRole === role && <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />}
+                    </MenuItem>
+                  ))}
+                  <p className="px-2.5 pb-1.5 pt-1 text-3xs leading-relaxed text-ink-3">
+                    Signs in to that persona&apos;s seeded demo account. The server checks every request.
+                  </p>
+                </>
+              )}
+            </Menu>
+          )}
 
-            {isRoleMenuOpen && (
-              <div
-                className="absolute right-0 mt-1 w-52 bg-white border border-slate-200 rounded-md shadow-lg py-1 z-50 text-xs"
-                role="menu"
-                onMouseLeave={() => setIsRoleMenuOpen(false)}
-              >
-                <div className="px-3 py-1.5 text-2xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100">
-                  Switch Auditor Persona
-                </div>
-                {(['Auditor', 'Senior Auditor', 'Administrator'] as UserRole[]).map((role) => (
-                  <button
-                    key={role}
-                    role="menuitem"
-                    onClick={() => {
-                      switchRole(role);
-                      setIsRoleMenuOpen(false);
-                    }}
-                    className="w-full px-3 py-2 text-left flex items-center justify-between hover:bg-slate-50 text-slate-700 transition-colors"
-                  >
-                    <span>{role}</span>
-                    {activeRole === role && <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Notifications Trigger */}
-          <button
-            onClick={() => setIsNotifOpen(true)}
-            className="relative p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-slate-900"
-            aria-label={t.notifications}
-          >
-            <Bell className="w-4 h-4" aria-hidden="true" />
-            <span className="absolute top-1 right-1 w-2 h-2 bg-amber-500 rounded-full ring-2 ring-white" />
+          <button onClick={() => setIsNotifOpen(true)} className={`${iconButton} relative`} aria-label={t.notifications}>
+            <Bell className="h-4 w-4" aria-hidden="true" />
           </button>
 
-          <div className="h-5 w-px bg-slate-200" aria-hidden="true" />
-
-          {/* User Profile Dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-              aria-expanded={isUserMenuOpen}
-              aria-haspopup="true"
-              aria-label="User account menu"
-              className="flex items-center gap-2 p-1 pl-2 hover:bg-slate-100 rounded-md transition-colors text-left focus:outline-none focus:ring-2 focus:ring-slate-900"
-            >
-              <div className="w-7 h-7 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold shrink-0">
-                {currentUser.name
-                  .split(' ')
-                  .map((n) => n[0])
-                  .join('')
-                  .substring(0, 2)}
-              </div>
-              <div className="hidden md:block text-left">
-                <div className="text-2xs font-semibold text-slate-900 leading-tight">
-                  {currentUser.name}
-                </div>
-                <div className="text-3xs text-slate-500 font-mono leading-tight">
-                  {currentUser.employeeId}
-                </div>
-              </div>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-            </button>
-
-            {isUserMenuOpen && (
-              <div
-                className="absolute right-0 mt-1 w-64 bg-white border border-slate-200 rounded-md shadow-lg py-1.5 z-50 text-xs"
-                role="menu"
-                onMouseLeave={() => setIsUserMenuOpen(false)}
+          <Menu
+            label="Account"
+            width="w-64"
+            trigger={({ open, toggle }) => (
+              <button
+                onClick={toggle}
+                aria-expanded={open}
+                aria-haspopup="menu"
+                aria-label="Open user menu"
+                className="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-2 transition-colors hover:bg-surface-2"
               >
-                <div className="px-3 py-2 border-b border-slate-100 bg-slate-50">
-                  <p className="font-semibold text-slate-900">{currentUser.name}</p>
-                  <p className="text-2xs text-slate-500">{currentUser.email}</p>
-                  <p className="text-2xs text-slate-500 mt-1">{currentUser.department}</p>
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-accent/80 to-accent-2/80 text-2xs font-bold text-canvas">
+                  {initials(currentUser.name)}
+                </span>
+                <span className="hidden text-left md:block">
+                  <span className="block text-xs font-semibold leading-tight text-ink">{currentUser.name}</span>
+                  <span className="block font-mono text-3xs leading-tight text-ink-3">{currentUser.employeeId}</span>
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 text-ink-3" aria-hidden="true" />
+              </button>
+            )}
+          >
+            {(close) => (
+              <>
+                <div className="mb-1 rounded-lg bg-surface-2 px-3 py-2.5">
+                  <p className="text-xs font-semibold text-ink">{currentUser.name}</p>
+                  <p className="text-2xs text-ink-3">{currentUser.email}</p>
+                  <p className="mt-1 text-2xs text-ink-3">{currentUser.department}</p>
                 </div>
-                <button
-                  role="menuitem"
-                  onClick={() => {
-                    setIsUserMenuOpen(false);
+                <MenuItem
+                  onSelect={() => {
+                    close();
+                    router.push('/security/center');
+                  }}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Session & permissions
+                </MenuItem>
+                <MenuItem
+                  onSelect={() => {
+                    close();
                     router.push('/settings');
                   }}
-                  className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 text-slate-700 transition-colors"
                 >
-                  <User className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-                  <span>{t.profile}</span>
-                </button>
-                <div className="border-t border-slate-100 my-1" />
-                <button
-                  role="menuitem"
-                  onClick={handleLogout}
-                  className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-red-50 text-red-700 transition-colors"
-                >
-                  <LogOut className="w-3.5 h-3.5 text-red-500" aria-hidden="true" />
-                  <span>Logout</span>
-                </button>
-              </div>
+                  <Settings className="h-3.5 w-3.5" aria-hidden="true" /> {t.profile}
+                </MenuItem>
+                <div className="my-1 border-t border-line" />
+                <MenuItem tone="danger" onSelect={handleLogout}>
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> Logout
+                </MenuItem>
+              </>
             )}
-          </div>
+          </Menu>
         </div>
       </header>
 
-      {/* Global Modals */}
-      <GlobalSearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+      {isSearchOpen && <GlobalSearchModal isOpen onClose={() => setIsSearchOpen(false)} />}
       <NotificationsDrawer isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />
     </>
   );

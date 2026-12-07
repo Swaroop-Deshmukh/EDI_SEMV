@@ -35,6 +35,7 @@ def get_overview_stats(db: Session) -> StatsOverviewResponse:
     kpis = OverviewKPIs(
         total_tenders=total_tenders,
         total_volume_inr=total_volume,
+        total_estimated_value=total_volume,
         flagged_tenders_count=flagged,
         high_risk_count=high_count,
         critical_risk_count=crit_count,
@@ -70,9 +71,12 @@ def get_overview_stats(db: Session) -> StatsOverviewResponse:
     trends = [
         MonthlyTrendItem(
             period=t[0],
+            month=t[0],
             tender_count=int(t[1]),
             total_value_inr=float(t[2]),
+            total_value=float(t[2]),
             mean_risk_score=round(float(t[3]), 2),
+            avg_risk_score=round(float(t[3]), 2),
         )
         for t in trend_rows
     ]

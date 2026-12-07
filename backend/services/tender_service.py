@@ -8,7 +8,7 @@ from sqlalchemy import asc, desc, func, text
 from sqlalchemy.orm import Session, joinedload
 
 from backend.core.errors import NotFoundError
-from backend.db.models import Buyer, Item, ScoreDriver, Tender, TenderMilestone, TenderScore
+from backend.db.models import Buyer, Investigation, Item, ScoreDriver, Tender, TenderMilestone, TenderScore
 from backend.schemas.common import PaginatedResponse
 from backend.schemas.tender import (
     ItemSchema,
@@ -87,14 +87,14 @@ def get_tenders(
     if max_value is not None:
         query = query.filter(Tender.estimated_value <= max_value)
 
-    # Full-text search (tsvector + plainto_tsquery using GIN index)
+    # Full-text search (tsvector + plainto_tsquery using GIN index, and OCID matching)
     if search and search.strip():
         clean_search = search.strip()
         fts_clause = text(
-            "to_tsvector('english', coalesce(tenders.title, '') || ' ' || coalesce(tenders.description, '')) "
-            "@@ plainto_tsquery('english', :search_term)"
+            "(to_tsvector('english', coalesce(tenders.title, '') || ' ' || coalesce(tenders.description, '')) "
+            "@@ plainto_tsquery('english', :search_term) OR tenders.ocid ILIKE :ocid_term)"
         )
-        query = query.filter(fts_clause.bindparams(search_term=clean_search))
+        query = query.filter(fts_clause.bindparams(search_term=clean_search, ocid_term=f"%{clean_search}%"))
 
     # Count total matching rows
     total = query.count()
@@ -217,6 +217,33 @@ def get_tender_by_id(db: Session, tender_id: UUID) -> TenderDetail:
         for m in tender.milestones
     ]
 
+    active_inv = (
+        db.query(Investigation.investigation_id)
+        .filter(Investigation.tender_id == tender_id)
+        .order_by(Investigation.created_at.desc())
+        .first()
+    )
+    active_case_id = active_inv[0] if active_inv else None
+
+    peer_percentile = None
+    if tender.score and tender.score.risk_score is not None:
+        total_peers = (
+            db.query(func.count(Tender.tender_id))
+            .join(TenderScore, Tender.tender_id == TenderScore.tender_id)
+            .filter(Tender.category == tender.category)
+            .scalar()
+            or 0
+        )
+        lower_peers = (
+            db.query(func.count(Tender.tender_id))
+            .join(TenderScore, Tender.tender_id == TenderScore.tender_id)
+            .filter(Tender.category == tender.category, TenderScore.risk_score < tender.score.risk_score)
+            .scalar()
+            or 0
+        )
+        if total_peers > 0:
+            peer_percentile = round((lower_peers / total_peers) * 100.0, 1)
+
     return TenderDetail(
         tender_id=tender.tender_id,
         ocid=tender.ocid,
@@ -250,4 +277,6 @@ def get_tender_by_id(db: Session, tender_id: UUID) -> TenderDetail:
         drivers=drivers_schema,
         items=items_schema,
         milestones=milestones_schema,
+        peer_percentile=peer_percentile,
+        active_case_id=active_case_id,
     )

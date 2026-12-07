@@ -1,60 +1,178 @@
+@import '../styles/theme.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --font-inter: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+@layer base {
+  html {
+    background-color: rgb(var(--canvas));
+  }
+
+  /* Form controls without their own bg-* class follow the theme, not the UA default. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select {
+    background-color: rgb(var(--surface));
+    color: rgb(var(--ink));
+  }
+
+  ::placeholder {
+    color: rgb(var(--ink-3));
+    opacity: 1;
+  }
+
+  body {
+    font-family: var(--font-sans), system-ui, sans-serif;
+    background-color: rgb(var(--canvas));
+    color: rgb(var(--ink));
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.3);
+    color: rgb(var(--ink));
+  }
+
+  *:focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--line));
+    border-radius: 8px;
+    border: 2px solid rgb(var(--canvas));
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--ink-3));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
-body {
-  font-family: var(--font-inter);
-  background-color: #f8fafc;
-  color: #0f172a;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@layer components {
+  /* Card surface used across the console */
+  .panel {
+    @apply rounded-xl border border-line bg-surface shadow-panel;
+  }
+
+  /* Raised panel with a hairline gradient border */
+  .panel-glow {
+    @apply relative rounded-xl bg-surface;
+    box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 20px 40px -24px rgb(var(--glow) / 0.45);
+  }
+  .panel-glow::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(140deg, rgb(var(--accent) / 0.55), rgb(var(--line)) 35%, rgb(var(--line)) 65%, rgb(var(--accent-2) / 0.45));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  .eyebrow {
+    @apply text-3xs font-semibold uppercase tracking-[0.18em] text-ink-3;
+  }
+
+  .text-gradient {
+    background: linear-gradient(100deg, rgb(var(--ink)) 20%, rgb(var(--accent)) 60%, rgb(var(--accent-2)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Faint engineering grid behind the canvas */
+  .grid-backdrop {
+    background-image:
+      linear-gradient(rgb(var(--grid-line) / 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--grid-line) / 0.05) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn text-canvas;
+    background: linear-gradient(135deg, rgb(var(--accent)), rgb(var(--accent-2)));
+    box-shadow: 0 6px 20px -8px rgb(var(--glow) / 0.6);
+  }
+  .btn-primary:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 8px 26px -8px rgb(var(--glow) / 0.8);
+  }
+  .btn-ghost {
+    @apply btn border border-line bg-surface-2 text-ink hover:border-accent/50 hover:text-accent;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-3xs font-medium text-ink-2;
+  }
+
+  .skeleton {
+    @apply relative overflow-hidden rounded-md bg-surface-2;
+  }
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(var(--ink) / 0.06), transparent);
+    animation: shimmer 1.6s infinite;
+  }
+
+  .field {
+    @apply w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink placeholder:text-ink-3 transition-colors focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/20;
+  }
 }
 
-/* Custom scrollbars for data tables and compact panels */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #f1f5f9;
-}
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-/* Accessible focus ring */
-*:focus-visible {
-  outline: 2px solid #1e3a8a;
-  outline-offset: 1px;
-}
-
-/* Table density styling */
+/* Dense data tables (existing pages use .gov-table) */
 .gov-table th {
-  padding: 0.625rem 0.875rem;
-  font-size: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  font-size: 0.625rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #475569;
-  background-color: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
+  letter-spacing: 0.14em;
+  color: rgb(var(--ink-3));
+  background-color: rgb(var(--surface-2));
+  border-bottom: 1px solid rgb(var(--line));
+  white-space: nowrap;
 }
 
 .gov-table td {
-  padding: 0.625rem 0.875rem;
+  padding: 0.7rem 0.9rem;
   font-size: 0.8125rem;
-  color: #1e293b;
-  border-bottom: 1px solid #f1f5f9;
+  color: rgb(var(--ink));
+  border-bottom: 1px solid rgb(var(--line) / 0.6);
 }
 
-.gov-table tr:hover td {
-  background-color: #f1f5f9;
+.gov-table tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.gov-table tbody tr:hover td {
+  background-color: rgb(var(--accent) / 0.045);
 }

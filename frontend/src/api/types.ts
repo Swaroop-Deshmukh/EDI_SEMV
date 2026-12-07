@@ -8,12 +8,14 @@ export type ProcurementCategory = 'Goods' | 'Services' | 'Works' | string;
 export type ProcurementMethod = 'open' | 'limited' | 'direct' | 'selective' | string;
 
 export interface ScoreDriver {
-  feature_name: string;
-  display_name: string;
+  driver_id?: string;
+  feature?: string;
+  feature_name?: string;
+  display_name?: string;
   feature_value?: number | null;
-  shap_value: number;
+  shap_value?: number;
   magnitude: number;
-  direction: 'increases_risk' | 'reduces_risk';
+  direction: 'increases_risk' | 'reduces_risk' | string;
   rank: number;
 }
 
@@ -62,7 +64,8 @@ export interface TenderListItem {
   date_published?: string | null;
   risk_score?: number | null;
   risk_band?: RiskBand | null;
-  red_flags?: string[] | null;
+  /** Backend contract: a "; "-joined string of flag codes, or the sentinel "NONE". Use parseRedFlags(). */
+  red_flags?: string | null;
 }
 
 export interface TenderDetail extends TenderListItem {
@@ -83,6 +86,8 @@ export interface TenderDetail extends TenderListItem {
   drivers?: ScoreDriver[] | null;
   items?: LineItem[] | null;
   milestones?: Milestone[] | null;
+  peer_percentile?: number | null;
+  active_case_id?: string | null;
 }
 
 export interface PaginatedResponse<T> {
@@ -93,42 +98,32 @@ export interface PaginatedResponse<T> {
   total_pages: number;
 }
 
-export interface BuyerListItem {
-  buyer_id: string;
-  name: string;
-  identifier_scheme?: string | null;
+// Mirrors backend/schemas/buyer.py
+export interface BuyerStats {
   total_tenders: number;
   total_estimated_value: number;
-  avg_risk_score?: number | null;
+  avg_risk_score: number;
   high_risk_tenders: number;
   critical_risk_tenders: number;
 }
 
-export interface BuyerStats {
+export interface BuyerListItem {
   buyer_id: string;
   buyer_name: string;
-  total_tenders: number;
-  total_estimated_value: number;
-  avg_risk_score: number;
+  department_code?: string | null;
+  country?: string | null;
+  stats: BuyerStats;
+}
+
+export interface BuyerDetail extends BuyerListItem {
   risk_distribution: Record<string, number>;
   stage_distribution: Record<string, number>;
 }
 
-export interface BuyerDetail {
-  buyer_id: string;
-  name: string;
-  identifier_scheme?: string | null;
-  address?: string | null;
-  contact_name?: string | null;
-  contact_email?: string | null;
-  contact_phone?: string | null;
-  created_at?: string | null;
-  stats?: BuyerStats | null;
-}
-
 export interface OverviewKPIs {
   total_tenders: number;
-  total_estimated_value: number;
+  total_volume_inr?: number;
+  total_estimated_value?: number;
   flagged_tenders_count: number;
   high_risk_count: number;
   critical_risk_count: number;
@@ -142,10 +137,13 @@ export interface RiskBandCount {
 }
 
 export interface MonthlyTrendItem {
-  month: string;
+  period?: string;
+  month?: string;
   tender_count: number;
-  total_value: number;
-  avg_risk_score: number;
+  total_value?: number;
+  total_value_inr?: number;
+  avg_risk_score?: number;
+  mean_risk_score?: number;
 }
 
 export interface StatsOverviewResponse {
@@ -323,11 +321,74 @@ export interface NetworkGraphSummary {
   connected_components: number;
 }
 
+export type NetworkMode = 'auto' | 'co_bid' | 'co_award';
+
+export interface NetworkGraphParams {
+  mode?: NetworkMode;
+  min_weight?: number;
+  min_projects?: number;
+  max_vendors?: number;
+  assam_only?: boolean;
+}
+
 export interface NetworkGraphResponse {
   status: string;
+  mode?: Exclude<NetworkMode, 'auto'>;
   message: string;
   summary: NetworkGraphSummary;
   nodes: NetworkNode[];
   edges: NetworkEdge[];
 }
 
+
+// --- Vendors (supplier registry from contract awards) ---
+export type VendorSortBy = 'total_awards' | 'total_value' | 'last_award_date' | 'vendor_name';
+
+export interface VendorsFilterParams {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  country?: string;
+  sort_by?: VendorSortBy;
+  sort_order?: 'asc' | 'desc';
+}
+
+export interface VendorStats {
+  total_awards: number;
+  total_award_value_inr: number;
+  linked_tenders: number;
+  first_award_date?: string | null;
+  last_award_date?: string | null;
+}
+
+export interface VendorListItem {
+  vendor_id: string;
+  vendor_name: string;
+  raw_name: string;
+  country?: string | null;
+  city?: string | null;
+  source: string;
+  match_confidence: number;
+  stats: VendorStats;
+}
+
+export interface VendorAward {
+  award_id: string;
+  award_reference?: string | null;
+  contract_description?: string | null;
+  award_date?: string | null;
+  award_amount: number;
+  currency: string;
+  award_amount_inr?: number | null;
+  tender_id?: string | null;
+  tender_title?: string | null;
+  match_type?: string | null;
+  match_score?: number | null;
+}
+
+export interface VendorDetail extends VendorListItem {
+  tax_id?: string | null;
+  address?: string | null;
+  awards: VendorAward[];
+  awards_truncated: boolean;
+}

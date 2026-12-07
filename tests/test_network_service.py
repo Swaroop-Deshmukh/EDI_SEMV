@@ -25,7 +25,7 @@ def test_network_graph_empty_state_without_multi_bidder_data():
     mock_db.query.return_value.filter.return_value.all.return_value = []
     mock_db.query.return_value.count.return_value = 46  # 46 winning contractors
 
-    resp = get_network_graph(mock_db)
+    resp = get_network_graph(mock_db, mode="co_bid")
     assert resp.status == "awaiting_multi_bidder_data"
     assert len(resp.nodes) == 0
     assert len(resp.edges) == 0
@@ -65,7 +65,7 @@ def test_network_graph_with_active_co_bidding_data():
         [v1, v2, v3],
     ]
 
-    resp = get_network_graph(mock_db, min_edge_weight=1)
+    resp = get_network_graph(mock_db, mode="co_bid", min_edge_weight=1)
     assert resp.status == "ready"
     assert len(resp.nodes) == 3
     assert len(resp.edges) == 3
@@ -109,3 +109,45 @@ def test_api_network_endpoint_http_200():
 
     app.dependency_overrides.pop(get_current_user, None)
     app.dependency_overrides.pop(get_db, None)
+
+
+def _auditor_headers(client):
+    res = client.post("/api/v1/auth/login", json={"email": "auditor@assam.gov.in", "password": "Auditor@2026"})
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+def test_co_award_graph_is_bipartite_and_respects_filters():
+    from fastapi.testclient import TestClient
+
+    from backend.main import app
+
+    client = TestClient(app)
+    headers = _auditor_headers(client)
+    res = client.get(
+        "/api/v1/network", params={"mode": "co_award", "min_projects": 3, "max_vendors": 20}, headers=headers
+    )
+    assert res.status_code == 200
+    body = res.json()
+    if body["status"] != "ready":
+        return  # no award data loaded in this database
+    nodes = {n["id"]: n for n in body["nodes"]}
+    vendors = [n for n in body["nodes"] if n["type"] == "vendor"]
+    assert 0 < len(vendors) <= 20
+    assert all(n["attributes"]["projects"] >= 3 for n in vendors)
+    for e in body["edges"]:
+        assert nodes[e["source"]]["type"] == "vendor" and nodes[e["target"]]["type"] == "project"
+    assert body["summary"]["total_nodes"] == len(body["nodes"])
+    assert body["summary"]["total_edges"] == len(body["edges"])
+    # Placeholder supplier names (anonymised individual hires) are never shown as vendors.
+    from backend.services.network_service import PLACEHOLDER_VENDOR_NAMES
+
+    assert not any(v["label"].upper() in PLACEHOLDER_VENDOR_NAMES for v in vendors)
+
+
+def test_network_rejects_unknown_mode():
+    from fastapi.testclient import TestClient
+
+    from backend.main import app
+
+    client = TestClient(app)
+    assert client.get("/api/v1/network", params={"mode": "bogus"}, headers=_auditor_headers(client)).status_code == 422

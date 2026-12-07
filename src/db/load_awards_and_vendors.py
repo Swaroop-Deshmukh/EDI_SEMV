@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from backend.db.models import Award, Tender, Vendor
 from backend.db.session import SessionLocal
+from src.currency import get_usd_to_inr_rate
 from src.features.tender_award_linker import run_linkage_pipeline
 from src.features.vendor_normalization import normalize_vendor_name
 
@@ -118,7 +119,6 @@ def load_worldbank_awards_and_vendors(
         )
 
         new_awards = []
-        usd_to_inr = 83.5
 
         for _, row in india_awards.iterrows():
             ref = str(row.get("Borrower Contract Reference Number", "")).strip()
@@ -137,11 +137,6 @@ def load_worldbank_awards_and_vendors(
             except (ValueError, TypeError):
                 amt = 0.0
 
-            amt_inr = round(amt * usd_to_inr, 2)
-
-            # Check match against tender
-            tender_id, match_type, match_score = match_lookup.get(ref, (None, "unmatched", 0.0))
-
             # Signing date parsing
             raw_date = row.get("Contract Signing Date")
             award_date = None
@@ -150,6 +145,13 @@ def load_worldbank_awards_and_vendors(
                     award_date = pd.to_datetime(raw_date).date()
                 except Exception:
                     award_date = None
+
+            # Historical RBI reference rate by signing year
+            usd_rate = get_usd_to_inr_rate(award_date or raw_date)
+            amt_inr = round(amt * usd_rate, 2)
+
+            # Check match against tender
+            tender_id, match_type, match_score = match_lookup.get(ref, (None, "unmatched", 0.0))
 
             award_obj = Award(
                 award_id=uuid4(),

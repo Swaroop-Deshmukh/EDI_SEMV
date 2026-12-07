@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { useSearchParams, useRouter } from 'next/navigation';
 import {
   ShieldAlert,
   Search,
@@ -16,16 +17,65 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { useTenders } from '@/api/hooks';
-import { RiskBand } from '@/api/types';
+import { RiskBand, TendersFilterParams } from '@/api/types';
 import { RiskBadge } from '@/components/common/RiskBadge';
 import { exportToCsv } from '@/utils/export';
+import { parseRedFlags } from '@/utils/adapters';
 
-export default function InvestigationQueuePage() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedRisk, setSelectedRisk] = useState<RiskBand | 'ALL'>('ALL');
-  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
-  const [page, setPage] = useState(1);
+function InvestigationQueueContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  // The URL is the single source of truth for filters, so drill-down links and the
+  // back button always agree with what is shown.
+  const selectedRisk = (searchParams.get('risk_band') as RiskBand | null) || 'ALL';
+  const selectedCategory = searchParams.get('category') || 'ALL';
+  const urlSearch = searchParams.get('search') || '';
+  const buyerId = searchParams.get('buyer_id') || undefined;
+  const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
+  const sortBy = (searchParams.get('sort_by') as TendersFilterParams['sort_by']) || 'risk_score';
+  const sortOrder = (searchParams.get('sort_order') as TendersFilterParams['sort_order']) || 'desc';
   const pageSize = 15;
+
+  // The search box keeps its own text while typing; it resets when the URL search changes.
+  const [searchQuery, setSearchQuery] = useState(urlSearch);
+  const [syncedSearch, setSyncedSearch] = useState(urlSearch);
+  if (urlSearch !== syncedSearch) {
+    setSyncedSearch(urlSearch);
+    setSearchQuery(urlSearch);
+  }
+
+  const updateUrlParams = (newRisk: string, newCat: string, newSearch: string, newPage: number) => {
+    const params = new URLSearchParams();
+    if (newRisk && newRisk !== 'ALL') params.set('risk_band', newRisk);
+    if (newCat && newCat !== 'ALL') params.set('category', newCat);
+    if (newSearch.trim()) params.set('search', newSearch.trim());
+    if (buyerId) params.set('buyer_id', buyerId);
+    if (newPage > 1) params.set('page', newPage.toString());
+    if (sortBy && sortBy !== 'risk_score') params.set('sort_by', sortBy);
+    if (sortOrder && sortOrder !== 'desc') params.set('sort_order', sortOrder);
+
+    startTransition(() => {
+      router.replace(`/investigations/queue?${params.toString()}`);
+    });
+  };
+
+  const handleRiskChange = (val: RiskBand | 'ALL') => updateUrlParams(val, selectedCategory, searchQuery, 1);
+  const handleCategoryChange = (val: string) => updateUrlParams(selectedRisk, val, searchQuery, 1);
+  const handleSearchChange = (val: string) => {
+    setSearchQuery(val);
+    setSyncedSearch(val.trim());
+    updateUrlParams(selectedRisk, selectedCategory, val, 1);
+  };
+  const handlePageChange = (newPage: number) => updateUrlParams(selectedRisk, selectedCategory, searchQuery, newPage);
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setSyncedSearch('');
+    startTransition(() => {
+      router.replace('/investigations/queue');
+    });
+  };
 
   const {
     data: tendersData,
@@ -34,11 +84,12 @@ export default function InvestigationQueuePage() {
     error,
     refetch,
   } = useTenders({
-    search: searchQuery.trim() || undefined,
+    search: urlSearch || undefined,
     risk_band: selectedRisk === 'ALL' ? undefined : selectedRisk,
     category: selectedCategory === 'ALL' ? undefined : selectedCategory,
-    sort_by: 'risk_score',
-    sort_order: 'desc',
+    buyer_id: buyerId,
+    sort_by: sortBy,
+    sort_order: sortOrder,
     page,
     page_size: pageSize,
   });
@@ -69,8 +120,7 @@ export default function InvestigationQueuePage() {
       t.estimated_value || 0,
       t.date_published || 'N/A',
       Math.round(t.risk_score || 0),
-      t.risk_band || 'Low',
-      (t.red_flags || []).join('; '),
+      parseRedFlags(t.red_flags).join('; ') || 'None',
     ]);
     exportToCsv('investigation_anomaly_queue.csv', headers, rows);
   };
@@ -82,12 +132,12 @@ export default function InvestigationQueuePage() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-2xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-              CASE TRIAGE
+              DETECT &bull; CASE TRIAGE
             </span>
           </div>
           <h2 className="text-lg font-bold text-slate-900">Procurement Anomaly Triage Queue</h2>
           <p className="text-xs text-slate-600 mt-0.5">
-            Prioritized operational queue of tenders flagged with elevated anomaly indicators across 34,232 notices.
+            Prioritized operational queue of tenders scored and ranked by the calibrated forensic anomaly engine.
           </p>
         </div>
 
@@ -101,7 +151,7 @@ export default function InvestigationQueuePage() {
         </button>
       </div>
 
-      {/* Filter Matrix */}
+      {/* Filter Matrix (URL Preserved) */}
       <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-2xs space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
           <div className="lg:col-span-6 relative">
@@ -109,11 +159,8 @@ export default function InvestigationQueuePage() {
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Filter by notice OCID, title, or procuring department..."
+              onChange={(e) => handleSearchChange(e.target.value)}
+              placeholder="Filter by notice OCID, title, fiscal period, or department..."
               className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 rounded-md text-slate-900 focus:ring-2 focus:ring-slate-900"
             />
           </div>
@@ -121,10 +168,7 @@ export default function InvestigationQueuePage() {
           <div className="lg:col-span-3">
             <select
               value={selectedRisk}
-              onChange={(e) => {
-                setSelectedRisk(e.target.value as any);
-                setPage(1);
-              }}
+              onChange={(e) => handleRiskChange(e.target.value as any)}
               className="w-full py-1.5 px-2.5 text-xs border border-slate-300 rounded-md text-slate-900 bg-white focus:ring-2 focus:ring-slate-900"
             >
               <option value="ALL">All Risk Bands</option>
@@ -138,10 +182,7 @@ export default function InvestigationQueuePage() {
           <div className="lg:col-span-3">
             <select
               value={selectedCategory}
-              onChange={(e) => {
-                setSelectedCategory(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => handleCategoryChange(e.target.value)}
               className="w-full py-1.5 px-2.5 text-xs border border-slate-300 rounded-md text-slate-900 bg-white focus:ring-2 focus:ring-slate-900"
             >
               <option value="ALL">All Procurement Categories</option>
@@ -153,18 +194,16 @@ export default function InvestigationQueuePage() {
         </div>
 
         <div className="flex items-center justify-between text-2xs text-slate-500 pt-1">
-          <span>Found {total.toLocaleString()} flagged notice(s)</span>
-          {(searchQuery || selectedRisk !== 'ALL' || selectedCategory !== 'ALL') && (
+          <span>
+            Found <strong>{total.toLocaleString()}</strong> notice(s) matching criteria
+          </span>
+          {(searchQuery || selectedRisk !== 'ALL' || selectedCategory !== 'ALL' || buyerId) && (
             <button
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedRisk('ALL');
-                setSelectedCategory('ALL');
-                setPage(1);
-              }}
-              className="text-blue-600 hover:underline font-semibold"
+              onClick={handleResetFilters}
+              className="text-blue-600 hover:underline font-semibold flex items-center gap-1"
             >
-              Reset Filters
+              <RotateCcw className="w-3 h-3" />
+              <span>Reset Active Filters</span>
             </button>
           )}
         </div>
@@ -199,21 +238,20 @@ export default function InvestigationQueuePage() {
             <table className="w-full text-left gov-table">
               <thead>
                 <tr>
-                  <th>Tender Notice & OCID</th>
+                  <th>Tender Notice &amp; OCID</th>
                   <th>Procuring Entity</th>
                   <th>Category</th>
                   <th>Estimated Value</th>
-                  <th>Calibrated Score</th>
-                  <th>Risk Band</th>
-                  <th>Primary Indicators</th>
-                  <th>Actions</th>
+                  <th>Score &amp; Calibrated Band</th>
+                  <th>Primary Risk Indicators</th>
+                  <th>Investigate</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {tenders.map((item) => {
                   const riskLevel = item.risk_band ? (item.risk_band.toUpperCase() as any) : 'LOW';
                   return (
-                    <tr key={item.tender_id} className="hover:bg-slate-50/80">
+                    <tr key={item.tender_id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="max-w-xs">
                         <Link
                           href={`/procurement/contracts/${item.tender_id}`}
@@ -237,19 +275,9 @@ export default function InvestigationQueuePage() {
                       <td>
                         <RiskBadge score={Math.round(item.risk_score || 0)} level={riskLevel} size="sm" />
                       </td>
-                      <td>
-                        <span className={`text-2xs font-semibold px-2 py-0.5 rounded ${
-                          item.risk_band === 'Critical' ? 'bg-red-100 text-red-800' :
-                          item.risk_band === 'High' ? 'bg-amber-100 text-amber-800' :
-                          item.risk_band === 'Medium' ? 'bg-blue-100 text-blue-800' :
-                          'bg-emerald-100 text-emerald-800'
-                        }`}>
-                          {item.risk_band || 'Low'}
-                        </span>
-                      </td>
                       <td className="max-w-xs">
                         <div className="flex flex-wrap gap-1">
-                          {(item.red_flags || []).slice(0, 2).map((flag) => (
+                          {parseRedFlags(item.red_flags).slice(0, 2).map((flag) => (
                             <span
                               key={flag}
                               className="text-3xs font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 truncate max-w-[160px]"
@@ -257,18 +285,17 @@ export default function InvestigationQueuePage() {
                               {flag}
                             </span>
                           ))}
-                          {(!item.red_flags || item.red_flags.length === 0) && (
+                          {parseRedFlags(item.red_flags).length === 0 && (
                             <span className="text-2xs text-slate-400 italic">Procedural baseline</span>
                           )}
                         </div>
                       </td>
                       <td>
                         <Link
-                          href={`/investigations/create-case?tender_id=${item.tender_id}`}
+                          href={`/procurement/contracts/${item.tender_id}`}
                           className="inline-flex items-center gap-1 px-2.5 py-1 text-2xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded transition-colors shadow-2xs"
                         >
-                          <span>Open Case</span>
-                          <ArrowRight className="w-3 h-3" />
+                          <span>Review &rarr;</span>
                         </Link>
                       </td>
                     </tr>
@@ -287,14 +314,14 @@ export default function InvestigationQueuePage() {
             </div>
             <div className="flex gap-2">
               <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => handlePageChange(Math.max(1, page - 1))}
                 disabled={page <= 1}
                 className="px-3 py-1 bg-white border border-slate-300 rounded font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
               >
                 Previous
               </button>
               <button
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() => handlePageChange(Math.min(totalPages, page + 1))}
                 disabled={page >= totalPages}
                 className="px-3 py-1 bg-white border border-slate-300 rounded font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
               >
@@ -305,5 +332,20 @@ export default function InvestigationQueuePage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function InvestigationQueuePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-16 flex flex-col items-center justify-center space-y-3 text-slate-500">
+          <Loader2 className="w-8 h-8 animate-spin text-slate-700" />
+          <span className="text-xs font-semibold">Loading inquiry queue...</span>
+        </div>
+      }
+    >
+      <InvestigationQueueContent />
+    </Suspense>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext } from 'react';
+import { useStoredString, writeStorage } from '@/lib/storage';
 import { Locale, Translations, translations } from './translations';
 
 interface LanguageContextType {
@@ -16,19 +17,9 @@ const LanguageContext = createContext<LanguageContextType>({
 });
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [locale, setLocaleState] = useState<Locale>('en');
-
-  useEffect(() => {
-    const saved = localStorage.getItem('gov_auditor_locale') as Locale | null;
-    if (saved && (saved === 'en' || saved === 'hi' || saved === 'as')) {
-      setLocaleState(saved);
-    }
-  }, []);
-
-  const setLocale = (newLocale: Locale) => {
-    setLocaleState(newLocale);
-    localStorage.setItem('gov_auditor_locale', newLocale);
-  };
+  const saved = useStoredString('gov_auditor_locale');
+  const locale: Locale = saved === 'hi' || saved === 'as' ? saved : 'en';
+  const setLocale = (newLocale: Locale) => writeStorage('gov_auditor_locale', newLocale);
 
   return (
     <LanguageContext.Provider

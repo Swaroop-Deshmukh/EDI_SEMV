@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class InvestigationStatusEnum(str, Enum):
     OPEN = "Open"
+    UNDER_REVIEW = "Under Review"
     IN_REVIEW = "In Review"
     UNDER_INVESTIGATION = "Under Investigation"
     RESOLVED_FALSE_POSITIVE = "Resolved - False Positive"

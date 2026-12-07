@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, PlusCircle, CheckCircle2, Loader2, ShieldAlert } from 'lucide-react';
@@ -25,7 +25,19 @@ function CreateCaseForm() {
   const [priority, setPriority] = useState<'Urgent' | 'High' | 'Medium' | 'Low'>('High');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
+  // Prefill the form once per source tender. Adjusting state during render (instead of in an
+  // effect) is React's pattern for resetting state when an input changes.
+  const firstHighRisk = highRiskTendersData?.items?.[0];
+  const prefillSource = tenderDetail
+    ? `detail:${tenderDetail.tender_id}`
+    : tenderIdParam
+      ? `param:${tenderIdParam}`
+      : firstHighRisk
+        ? `top:${firstHighRisk.tender_id}`
+        : null;
+  const [appliedPrefill, setAppliedPrefill] = useState<string | null>(null);
+  if (prefillSource && prefillSource !== appliedPrefill && !(prefillSource.startsWith('top:') && appliedPrefill)) {
+    setAppliedPrefill(prefillSource);
     if (tenderDetail) {
       setSelectedTenderId(tenderDetail.tender_id);
       setCaseTitle(`Inquiry into Notice: ${tenderDetail.title.substring(0, 60)}`);
@@ -34,20 +46,17 @@ function CreateCaseForm() {
           tenderDetail.risk_score || 0
         )}/100) and procedural timing flags.`
       );
-      if (tenderDetail.risk_band === 'Critical') setPriority('Urgent');
-      else if (tenderDetail.risk_band === 'High') setPriority('High');
-      else setPriority('Medium');
+      setPriority(tenderDetail.risk_band === 'Critical' ? 'Urgent' : tenderDetail.risk_band === 'High' ? 'High' : 'Medium');
     } else if (tenderIdParam) {
       setSelectedTenderId(tenderIdParam);
       setCaseTitle(`Inquiry regarding Tender Notice ${tenderIdParam}`);
       setSummary('Formal investigation opened based on detected procurement anomalies.');
-    } else if (highRiskTendersData?.items && highRiskTendersData.items.length > 0 && !selectedTenderId) {
-      const first = highRiskTendersData.items[0];
-      setSelectedTenderId(first.tender_id);
-      setCaseTitle(`Inquiry into Notice: ${first.title.substring(0, 60)}`);
-      setSummary(`Formal inquiry opened for notice ${first.ocid} based on elevated risk indicators.`);
+    } else if (firstHighRisk) {
+      setSelectedTenderId(firstHighRisk.tender_id);
+      setCaseTitle(`Inquiry into Notice: ${firstHighRisk.title.substring(0, 60)}`);
+      setSummary(`Formal inquiry opened for notice ${firstHighRisk.ocid} based on elevated risk indicators.`);
     }
-  }, [tenderDetail, tenderIdParam, highRiskTendersData, selectedTenderId]);
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -76,6 +76,7 @@ class Tender(Base):
     investigations = relationship("Investigation", back_populates="tender")
     awards = relationship("Award", back_populates="tender")
     bids = relationship("Bid", back_populates="tender")
+    labels = relationship("AuditorLabel", back_populates="tender", cascade="all, delete-orphan")
 
 
 class Item(Base):
@@ -314,3 +315,24 @@ class Bid(Base):
 
     tender = relationship("Tender", back_populates="bids")
     vendor = relationship("Vendor", back_populates="bids")
+
+
+class AuditorLabel(Base):
+    """Auditor disposition and ground truth label stored in an append-only audit table."""
+
+    __tablename__ = "auditor_labels"
+
+    label_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tender_id = Column(
+        UUID(as_uuid=True), ForeignKey("tenders.tender_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    disposition = Column(String(50), nullable=False, index=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True, index=True)
+    user_email = Column(String(255), nullable=False)
+    reason = Column(Text, nullable=False)
+    notes = Column(Text, nullable=True)
+    label_metadata = Column("metadata", JSONB, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+    tender = relationship("Tender", back_populates="labels")
+    user = relationship("User")

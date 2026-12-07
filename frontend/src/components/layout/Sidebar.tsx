@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -14,149 +14,194 @@ import {
   Building2,
   Landmark,
   Share2,
-  FileCheck,
   FileBarChart,
   History,
-  ShieldCheck,
   Users,
-  Settings,
-  ChevronDown
+  Search,
+  ChevronDown,
+  AlertTriangle,
+  ShieldCheck,
+  X,
+  type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useStatsOverview } from '@/api/hooks';
 
-export const Sidebar: React.FC = () => {
+interface NavItem {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  badge?: string;
+}
+
+function isActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function NavLink({ item, pathname, onNavigate }: { item: NavItem; pathname: string; onNavigate?: () => void }) {
+  const active = isActive(pathname, item.href);
+  const Icon = item.icon;
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-current={active ? 'page' : undefined}
+      className={`group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors ${
+        active ? 'bg-accent/10 text-ink' : 'text-ink-2 hover:bg-surface-2 hover:text-ink'
+      }`}
+    >
+      {active && (
+        <span
+          aria-hidden="true"
+          className="absolute -left-3 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-accent shadow-[0_0_12px_rgb(var(--accent))]"
+        />
+      )}
+      <Icon
+        className={`h-4 w-4 shrink-0 transition-colors ${active ? 'text-accent' : 'text-ink-3 group-hover:text-ink-2'}`}
+        aria-hidden="true"
+      />
+      <span className="truncate">{item.label}</span>
+      {item.badge && (
+        <span className="ml-auto rounded-md bg-risk-high/15 px-1.5 py-0.5 font-mono text-3xs font-bold text-risk-high ring-1 ring-risk-high/30">
+          {item.badge}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+export const Sidebar: React.FC<{ onNavigate?: () => void; onClose?: () => void }> = ({ onNavigate, onClose }) => {
   const pathname = usePathname();
   const { activeRole } = useAuth();
+  const { data: stats, isSuccess: apiOnline, isError: apiDown } = useStatsOverview();
+  const [isNeedsAwardOpen, setIsNeedsAwardOpen] = useState(false);
 
-  const navGroups = [
+  const elevated = stats ? stats.kpis.high_risk_count + stats.kpis.critical_risk_count : undefined;
+
+  const groups: { label: string; items: NavItem[] }[] = [
     {
-      label: 'OVERVIEW',
+      label: 'Detect',
       items: [
-        { label: 'Investigation Center', href: '/overview', icon: LayoutDashboard }
-      ]
+        { label: 'Overview', href: '/overview', icon: LayoutDashboard },
+        {
+          label: 'Prioritized Queue',
+          href: '/investigations/queue',
+          icon: ShieldAlert,
+          badge: elevated !== undefined ? elevated.toLocaleString('en-IN') : undefined,
+        },
+      ],
     },
     {
-      label: 'INVESTIGATIONS',
+      label: 'Investigate',
       items: [
-        { label: 'Investigation Queue', href: '/investigations/queue', icon: ShieldAlert, badge: '382' },
         { label: 'My Cases', href: '/investigations/cases', icon: Briefcase },
-        { label: 'Create Investigation', href: '/investigations/create-case', icon: PlusCircle }
-      ]
+        { label: 'Create Investigation', href: '/investigations/create-case', icon: PlusCircle },
+      ],
     },
     {
-      label: 'PROCUREMENT',
+      label: 'Intelligence',
       items: [
-        { label: 'Transactions', href: '/procurement/transactions', icon: FileSpreadsheet },
-        { label: 'Contracts', href: '/procurement/contracts', icon: FileText },
-        { label: 'Bids & Tenders', href: '/procurement/bids', icon: Gavel }
-      ]
+        { label: 'Vendor Registry', href: '/entities/vendors', icon: Building2 },
+        { label: 'Relationship Network', href: '/network', icon: Share2 },
+        { label: 'Buyer Departments', href: '/entities/buyers', icon: Landmark },
+        { label: 'Tender Search', href: '/procurement/contracts', icon: Search },
+      ],
     },
     {
-      label: 'ENTITIES',
+      label: 'Governance',
       items: [
-        { label: 'Vendors Intelligence', href: '/entities/vendors', icon: Building2 },
-        { label: 'Buyer Departments', href: '/entities/buyers', icon: Landmark }
-      ]
-    },
-    {
-      label: 'FORENSIC NETWORK',
-      items: [
-        { label: 'Relationship Explorer', href: '/network', icon: Share2 }
-      ]
-    },
-    {
-      label: 'EVIDENCE',
-      items: [
-        { label: 'Document & OCR Locker', href: '/evidence/documents', icon: FileCheck }
-      ]
-    },
-    {
-      label: 'REPORTS',
-      items: [
-        { label: 'Case Audit Reports', href: '/reports/case-reports', icon: FileBarChart },
-        { label: 'Exported Dossiers', href: '/reports/exported', icon: FileText }
-      ]
-    },
-    {
-      label: 'SECURITY & AUDIT',
-      items: [
-        { label: 'Security Center', href: '/security/center', icon: ShieldCheck },
         { label: 'System Audit Log', href: '/security/audit-log', icon: History },
-        ...(activeRole === 'Administrator'
-          ? [{ label: 'Users & Roles', href: '/security/users', icon: Users }]
-          : [])
-      ]
+        { label: 'Case Reports', href: '/reports/case-reports', icon: FileBarChart },
+        { label: 'Exported Dossiers', href: '/reports/exported', icon: FileText },
+        { label: 'Security Center', href: '/security/center', icon: ShieldCheck },
+        ...(activeRole === 'Administrator' ? [{ label: 'Users & Roles', href: '/security/users', icon: Users }] : []),
+      ],
     },
-    {
-      label: 'SYSTEM',
-      items: [
-        { label: 'Audit Settings', href: '/settings', icon: Settings }
-      ]
-    }
   ];
 
+  const needsAwardItems: NavItem[] = [
+    { label: 'Missing Data Guide', href: '/needs-award-data', icon: AlertTriangle },
+    { label: 'Bids & Tenderers', href: '/procurement/bids', icon: Gavel },
+    { label: 'Payment Transactions', href: '/procurement/transactions', icon: FileSpreadsheet },
+  ];
+  const needsAwardActive = needsAwardItems.some((i) => isActive(pathname, i.href));
+
   return (
-    <aside className="w-64 bg-navy-950 text-slate-300 flex flex-col shrink-0 border-r border-navy-900 select-none">
-      {/* Brand Header */}
-      <div className="h-14 px-4 flex items-center gap-3 border-b border-navy-800 bg-navy-950">
-        <div className="w-8 h-8 rounded-md bg-audit-blue flex items-center justify-center font-bold text-white shadow-xs">
-          <ShieldAlert className="w-5 h-5 text-white" />
+    <aside className="relative flex h-full w-64 shrink-0 select-none flex-col border-r border-line bg-surface/80 backdrop-blur-xl">
+      {/* Brand */}
+      <div className="flex h-16 items-center gap-3 px-4">
+        <div className="relative grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-accent to-accent-2 shadow-glow">
+          <ShieldCheck className="h-5 w-5 text-canvas" strokeWidth={2.4} aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <h1 className="text-xs font-bold tracking-tight text-white uppercase truncate">
-            PROCUREMENT AUDITOR
-          </h1>
-          <p className="text-2xs text-slate-400 truncate">AI Forensic System</p>
+          <div className="font-display text-[15px] font-bold leading-tight tracking-tight text-ink">Procurement Auditor</div>
+          <div className="font-mono text-3xs uppercase tracking-[0.16em] text-ink-3">Forensic console</div>
         </div>
+        {onClose && (
+          <button onClick={onClose} className="ml-auto rounded-md p-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink lg:hidden" aria-label="Close menu">
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
-      {/* Navigation List */}
-      <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-4">
-        {navGroups.map((group) => (
-          <div key={group.label} className="space-y-0.5">
-            <h2 className="px-2.5 py-1 text-2xs font-semibold uppercase tracking-wider text-slate-300">
-              {group.label}
-            </h2>
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              const isActive = pathname === item.href || (item.href !== '/overview' && pathname.startsWith(item.href));
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                    isActive
-                      ? 'bg-navy-800 text-white font-semibold'
-                      : 'text-slate-300 hover:bg-navy-900 hover:text-white'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-sky-400' : 'text-slate-400'}`} />
-                    <span className="truncate">{item.label}</span>
-                  </div>
-                  {item.badge && (
-                    <span className="text-2xs font-mono font-bold px-1.5 py-0.2 rounded bg-red-950 text-red-300 border border-red-800">
-                      {item.badge}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
+      <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4 pt-2" aria-label="Main navigation">
+        {groups.map((group) => (
+          <div key={group.label}>
+            <div className="eyebrow mb-1.5 px-2.5">{group.label}</div>
+            <div className="space-y-0.5">
+              {group.items.map((item) => (
+                <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
+              ))}
+            </div>
           </div>
         ))}
+
+        {/* Modules waiting on post-award data */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setIsNeedsAwardOpen((o) => !o)}
+            aria-expanded={isNeedsAwardOpen || needsAwardActive}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-surface-2"
+          >
+            <span className="eyebrow">Needs Award Data</span>
+            <span className="ml-auto rounded bg-risk-medium/15 px-1.5 py-0.5 text-3xs font-semibold text-risk-medium">Pending</span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 text-ink-3 transition-transform ${isNeedsAwardOpen || needsAwardActive ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </button>
+          {(isNeedsAwardOpen || needsAwardActive) && (
+            <div className="mt-1 space-y-0.5 animate-fade-up">
+              {needsAwardItems.map((item) => (
+                <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
+              ))}
+            </div>
+          )}
+        </div>
       </nav>
 
-      {/* System Status Footer */}
-      <div className="p-3 bg-navy-900/60 border-t border-navy-800 text-2xs text-slate-400">
-        <div className="flex items-center justify-between">
-          <span>Active Role:</span>
-          <span className="text-slate-200 font-semibold">{activeRole}</span>
+      {/* Live system status */}
+      <div className="m-3 rounded-xl border border-line bg-surface-2/70 p-3">
+        <div className="flex items-center gap-2">
+          <span className="relative flex h-2 w-2">
+            {apiOnline && <span className="absolute inline-flex h-full w-full animate-pulse-ring rounded-full bg-risk-low" />}
+            <span
+              className={`relative inline-flex h-2 w-2 rounded-full ${apiOnline ? 'bg-risk-low' : apiDown ? 'bg-risk-critical' : 'bg-ink-3'}`}
+            />
+          </span>
+          <span className="text-2xs font-semibold text-ink">{apiOnline ? 'Scoring engine online' : apiDown ? 'API unreachable' : 'Connecting…'}</span>
         </div>
-        <div className="mt-1 flex items-center justify-between font-mono text-2xs text-slate-500">
-          <span>V2.4-SECURE</span>
-          <span className="text-emerald-400">ONLINE</span>
+        <div className="mt-2 flex items-center justify-between text-3xs">
+          <span className="text-ink-3">Signed in as</span>
+          <span className="font-semibold text-ink-2">{activeRole}</span>
         </div>
+        {stats && (
+          <div className="mt-1 flex items-center justify-between text-3xs">
+            <span className="text-ink-3">Notices monitored</span>
+            <span className="font-mono font-semibold text-ink-2">{stats.kpis.total_tenders.toLocaleString('en-IN')}</span>
+          </div>
+        )}
       </div>
     </aside>
   );

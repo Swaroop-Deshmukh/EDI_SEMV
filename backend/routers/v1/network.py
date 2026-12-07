@@ -14,13 +14,20 @@ router = APIRouter(prefix="/network", tags=["Network & Collusion Graph"])
 
 @router.get("", response_model=NetworkGraphResponse)
 def get_vendor_network(
-    min_weight: int = Query(1, ge=1, description="Minimum co-bidding link frequency to include edge"),
+    mode: str = Query("auto", pattern="^(auto|co_bid|co_award)$", description="Graph type"),
+    min_weight: int = Query(1, ge=1, description="co_bid: minimum shared tenders per edge"),
+    min_projects: int = Query(3, ge=2, le=50, description="co_award: minimum projects a vendor won in"),
+    max_vendors: int = Query(60, ge=5, le=200, description="co_award: cap on vendors shown"),
+    assam_only: bool = Query(False, description="co_award: only projects with 'Assam' in the name"),
     db: Session = Depends(get_db),
     current_user: CurrentUser = Depends(require_permission(Permission.TENDERS_READ)),
 ) -> NetworkGraphResponse:
-    """Retrieve the vendor co-bidding network graph.
-
-    - Returns structured nodes and edges when multi-bidder data is present.
-    - Returns an empty state descriptor when only single-contract award data (Option A) is available.
-    """
-    return get_network_graph(db=db, min_edge_weight=min_weight)
+    """Vendor relationship graph: co-bidding (needs bid rosters) or repeat winners across projects."""
+    return get_network_graph(
+        db=db,
+        mode=mode,
+        min_edge_weight=min_weight,
+        min_projects=min_projects,
+        max_vendors=max_vendors,
+        assam_only=assam_only,
+    )

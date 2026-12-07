@@ -1,274 +1,304 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import {
-  Shield,
+  ShieldCheck,
   Lock,
-  Mail,
   Eye,
   EyeOff,
-  ShieldCheck,
-  Building,
-  CheckCircle,
   ArrowRight,
-  UserCheck,
   ChevronLeft,
-  Sparkles,
-  KeyRound
+  Landmark,
+  Loader2,
+  Radar,
+  Network,
+  FileSearch,
+  ScrollText,
+  AlertCircle,
+  type LucideIcon,
 } from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth, DEMO_PASSWORD } from '@/context/AuthContext';
+import { useTheme } from '@/lib/theme';
+import { apiClient } from '@/api/client';
 import { UserRole, SYSTEM_USERS } from '@/types';
+import { SSO_NEXT_KEY, SSO_STATE_KEY, safeNext } from '@/lib/sso';
+
+const CAPABILITIES: { icon: LucideIcon; title: string; body: string }[] = [
+  { icon: Radar, title: 'Risk triage', body: 'Every notice scored 0–100 against explainable red-flag indicators.' },
+  { icon: Network, title: 'Relationship intelligence', body: 'Repeat winners and shared projects mapped as a network.' },
+  { icon: ScrollText, title: 'Tamper-evident trail', body: 'Each case action is recorded in a hash-chained audit log.' },
+];
+
+const PERSONAS: { role: UserRole; label: string }[] = [
+  { role: 'Senior Auditor', label: 'Senior Auditor' },
+  { role: 'Auditor', label: 'Investigator' },
+  { role: 'Administrator', label: 'Administrator' },
+];
+
+function initials(name: string) {
+  return name
+    .replace(/^(Dr\.|Mr\.|Ms\.)\s+/, '')
+    .split(' ')
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join('');
+}
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, isDemoMode } = useAuth();
+  useTheme(); // keeps the html theme class in sync on this public route
 
-  const [userId, setUserId] = useState('SAUD-1092');
-  const [password, setPassword] = useState('••••••••••••');
+  const [userId, setUserId] = useState(isDemoMode ? 'SAUD-1092' : '');
+  const [password, setPassword] = useState(isDemoMode ? DEMO_PASSWORD : '');
   const [showPassword, setShowPassword] = useState(false);
-  const [selectedRole, setSelectedRole] = useState<UserRole>('Senior Auditor');
-  const [rememberMe, setRememberMe] = useState(true);
+  const [selectedRole, setSelectedRole] = useState<UserRole | null>(isDemoMode ? 'Senior Auditor' : null);
   const [isLoading, setIsLoading] = useState(false);
+  const [ssoStarting, setSsoStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleRoleSelect = (role: UserRole) => {
+  const { data: sso } = useQuery({
+    queryKey: ['sso-config'],
+    queryFn: () => apiClient.getSsoConfig(),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+  const pickPersona = (role: UserRole) => {
     setSelectedRole(role);
-    if (role === 'Senior Auditor') setUserId('SAUD-1092');
-    else if (role === 'Auditor') setUserId('AUD-8842');
-    else if (role === 'Administrator') setUserId('ADM-0041');
+    const persona = SYSTEM_USERS.find((u) => u.role === role);
+    if (persona) {
+      setUserId(persona.employeeId);
+      setPassword(DEMO_PASSWORD);
+    }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError(null);
-
-    setTimeout(() => {
-      login(userId, selectedRole);
-      router.push('/overview');
-    }, 400);
+    const result = await login(userId, password);
+    if (!result.ok) {
+      setIsLoading(false);
+      setError(result.error || 'Sign-in failed.');
+      return;
+    }
+    router.push(safeNext(new URLSearchParams(window.location.search).get('next')));
   };
 
-  const handleSSOLogin = (role: UserRole, id: string) => {
-    login(id, role);
-    router.push('/overview');
+  const startSso = async () => {
+    setError(null);
+    setSsoStarting(true);
+    try {
+      const { authorization_url, state } = await apiClient.ssoAuthorize();
+      // Bound to this browser tab; the callback page refuses a state it did not start.
+      window.sessionStorage.setItem(SSO_STATE_KEY, state);
+      window.sessionStorage.setItem(SSO_NEXT_KEY, safeNext(new URLSearchParams(window.location.search).get('next')));
+      window.location.assign(authorization_url);
+    } catch {
+      setSsoStarting(false);
+      setError('Could not start government SSO. Try again or use your audit credentials.');
+    }
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans">
-      
-      {/* Container matching the exact split mockup */}
-      <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 border border-slate-200">
-        
-        {/* LEFT BRANDING PANEL (Deep Navy with Glowing Shield) */}
-        <div className="md:col-span-5 bg-gradient-to-br from-[#06172E] via-[#0B2545] to-[#041021] text-white p-8 flex flex-col justify-between relative overflow-hidden">
-          
-          {/* Background Ambient Glow */}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(37,99,235,0.22),transparent_70%)] pointer-events-none" />
+    <div className="relative grid min-h-screen grid-cols-1 overflow-hidden lg:grid-cols-[1.1fr_1fr]">
+      {/* Brand / intelligence panel */}
+      <aside className="relative hidden overflow-hidden border-r border-line bg-surface lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <div className="grid-backdrop absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_70%)]" />
+          <div className="absolute left-1/2 top-1/2 h-[560px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/10 blur-[110px]" />
+          <div className="absolute bottom-0 right-0 h-72 w-72 rounded-full bg-accent-2/10 blur-[90px]" />
+        </div>
 
-          {/* Top Emblem & Govt Headers */}
-          <div className="relative z-10 text-center space-y-1.5">
-            <div className="text-2xl">🏛️</div>
-            <div className="text-[10px] uppercase font-bold tracking-wider text-slate-300">
-              Government of India
-            </div>
-            <div className="text-[9px] text-slate-400">
-              Central Vigilance Commission & Ministry of Finance
-            </div>
-          </div>
-
-          {/* Center Hologram Shield */}
-          <div className="relative z-10 my-8 text-center space-y-4">
-            
-            <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-tr from-blue-600 to-cyan-400 p-0.5 shadow-2xl shadow-cyan-500/30 flex items-center justify-center">
-              <div className="w-full h-full bg-[#07192F] rounded-full flex items-center justify-center">
-                <ShieldCheck className="w-12 h-12 text-cyan-400" />
-              </div>
-            </div>
-
-            <div>
-              <h2 className="text-lg font-bold text-white tracking-wide">
-                AI Public Procurement Auditor
-              </h2>
-              <p className="text-2xs text-slate-300 mt-1 max-w-xs mx-auto leading-relaxed">
-                Secure Access to a Smarter, More Transparent Procurement Ecosystem
-              </p>
-            </div>
-          </div>
-
-          {/* Bottom Security Badges */}
-          <div className="relative z-10 grid grid-cols-3 gap-2 text-center text-[10px] text-slate-400 pt-4 border-t border-white/10">
-            <div className="space-y-1">
-              <Shield className="w-4 h-4 text-emerald-400 mx-auto" />
-              <div>Secure Login</div>
-            </div>
-            <div className="space-y-1">
-              <Lock className="w-4 h-4 text-sky-400 mx-auto" />
-              <div>Role-Based Access</div>
-            </div>
-            <div className="space-y-1">
-              <ShieldCheck className="w-4 h-4 text-amber-400 mx-auto" />
-              <div>Government Trusted</div>
-            </div>
+        <div className="relative flex items-center gap-3">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-accent to-accent-2 shadow-glow">
+            <ShieldCheck className="h-5 w-5 text-canvas" aria-hidden="true" />
+          </span>
+          <div>
+            <div className="font-display text-sm font-semibold tracking-tight text-ink">AI Public Procurement Auditor</div>
+            <div className="font-mono text-3xs uppercase tracking-[0.18em] text-ink-3">Assam · Integrity Intelligence</div>
           </div>
         </div>
 
-        {/* RIGHT LOGIN FORM PANEL (Clean White Card) */}
-        <div className="md:col-span-7 p-8 md:p-10 flex flex-col justify-between bg-white">
-          
-          {/* Top Bar: Back to home & Language Switch */}
-          <div className="flex items-center justify-between mb-4">
-            <button
-              onClick={() => router.push('/')}
-              className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1 font-medium transition-colors"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              <span>Back to Portal</span>
-            </button>
-            <button className="text-2xs font-semibold px-2 py-0.5 border border-slate-200 rounded text-slate-600 hover:bg-slate-50">
-              हिन्दी
-            </button>
+        {/* Radar visual */}
+        <div className="relative mx-auto my-10 aspect-square w-full max-w-[340px]" aria-hidden="true">
+          {[1, 0.75, 0.5, 0.25].map((s) => (
+            <div key={s} className="absolute rounded-full border border-accent/20" style={{ inset: `${(1 - s) * 50}%` }} />
+          ))}
+          <div className="absolute inset-0 rounded-full bg-[conic-gradient(from_0deg,transparent_0deg,rgb(var(--accent)/0.28)_40deg,transparent_70deg)] animate-[spin_6s_linear_infinite]" />
+          <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-accent/15" />
+          <div className="absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-accent/15" />
+          {[
+            { x: 68, y: 30, c: 'bg-risk-critical' },
+            { x: 30, y: 62, c: 'bg-risk-high' },
+            { x: 58, y: 72, c: 'bg-risk-medium' },
+            { x: 38, y: 34, c: 'bg-risk-low' },
+            { x: 78, y: 58, c: 'bg-risk-low' },
+          ].map((b, i) => (
+            <span key={i} className="absolute" style={{ left: `${b.x}%`, top: `${b.y}%` }}>
+              <span className={`absolute -left-1 -top-1 h-2 w-2 rounded-full ${b.c}`} />
+              <span className={`absolute -left-1 -top-1 h-2 w-2 animate-ping rounded-full opacity-60 ${b.c}`} style={{ animationDelay: `${i * 0.4}s` }} />
+            </span>
+          ))}
+          <div className="absolute inset-[42%] grid place-items-center rounded-full bg-surface ring-1 ring-accent/40 shadow-glow">
+            <FileSearch className="h-6 w-6 text-accent" />
           </div>
+        </div>
 
-          {/* Header Title */}
-          <div className="mb-6">
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight font-sans">
-              Welcome Back
-            </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Sign in to your auditor workspace
+        <div className="relative space-y-6">
+          <div>
+            <h2 className="font-display text-3xl font-semibold leading-tight tracking-tight text-ink">
+              See the <span className="text-gradient">patterns</span> behind
+              <br /> public spending.
+            </h2>
+            <p className="mt-2 max-w-md text-sm text-ink-2">
+              A triage console for auditors. It ranks procurement notices, explains each red flag, and keeps an evidence-grade trail.
             </p>
           </div>
+          <ul className="grid gap-3">
+            {CAPABILITIES.map(({ icon: Icon, title, body }) => (
+              <li key={title} className="flex items-start gap-3">
+                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent ring-1 ring-accent/20">
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <span>
+                  <span className="block text-xs font-semibold text-ink">{title}</span>
+                  <span className="block text-2xs text-ink-3">{body}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
 
-          {/* Role Persona Selectors */}
-          <div className="mb-4">
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-              Select Simulated Role / Persona
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { role: 'Senior Auditor' as UserRole, label: 'Sr. Auditor' },
-                { role: 'Auditor' as UserRole, label: 'Investigator' },
-                { role: 'Administrator' as UserRole, label: 'Admin' }
-              ].map((item) => (
-                <button
-                  key={item.role}
-                  type="button"
-                  onClick={() => handleRoleSelect(item.role)}
-                  className={`py-1.5 px-2 text-2xs font-bold rounded-lg border text-center transition-all ${
-                    selectedRole === item.role
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
+      {/* Sign-in */}
+      <section className="relative flex items-center justify-center px-5 py-10 sm:px-10">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 lg:hidden">
+          <div className="absolute -top-32 left-1/2 h-80 w-[520px] -translate-x-1/2 rounded-full bg-accent/10 blur-[100px]" />
+        </div>
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="relative w-full max-w-[420px] animate-fade-up">
+          <Link href="/" className="mb-8 inline-flex items-center gap-1 text-xs font-medium text-ink-3 transition-colors hover:text-ink">
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            Back to portal
+          </Link>
+
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Sign in</h1>
+          <p className="mt-1 text-sm text-ink-3">Access the auditor workspace.</p>
+
+          {/* Government SSO */}
+          {sso?.enabled && (
+            <>
+              <button type="button" onClick={startSso} disabled={ssoStarting} className="btn btn-primary mt-7 h-11 w-full">
+                {ssoStarting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Landmark className="h-4 w-4" aria-hidden="true" />}
+                Continue with {sso.provider_name}
+              </button>
+              <div className="my-6 flex items-center gap-3 text-3xs font-semibold uppercase tracking-[0.18em] text-ink-3">
+                <span className="h-px flex-1 bg-line" />
+                or audit credentials
+                <span className="h-px flex-1 bg-line" />
+              </div>
+            </>
+          )}
+
+          {isDemoMode && (
+            <fieldset className={sso?.enabled ? '' : 'mt-7'}>
+              <legend className="eyebrow mb-2">Demo personas</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {PERSONAS.map(({ role, label }) => {
+                  const persona = SYSTEM_USERS.find((u) => u.role === role);
+                  const active = selectedRole === role;
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() => pickPersona(role)}
+                      aria-pressed={active}
+                      className={`flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-center transition-all ${
+                        active ? 'border-accent/60 bg-accent/10 shadow-glow' : 'border-line bg-surface hover:border-ink-3/40'
+                      }`}
+                    >
+                      <span className={`grid h-8 w-8 place-items-center rounded-full font-mono text-3xs font-semibold ${active ? 'bg-accent text-canvas' : 'bg-surface-2 text-ink-2'}`}>
+                        {persona ? initials(persona.name) : '?'}
+                      </span>
+                      <span className={`text-2xs font-semibold ${active ? 'text-ink' : 'text-ink-2'}`}>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-3xs text-ink-3">
+                Fills in a seeded account. Password <span className="font-mono text-ink-2">{DEMO_PASSWORD}</span>. Demo accounts are never created in production.
+              </p>
+            </fieldset>
+          )}
+
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate={false}>
             {error && (
-              <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg">
+              <div role="alert" className="flex items-start gap-2 rounded-lg border border-risk-critical/40 bg-risk-critical/10 px-3 py-2.5 text-xs text-ink">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-risk-critical" aria-hidden="true" />
                 {error}
               </div>
             )}
 
-            {/* User ID / Email */}
-            <div className="space-y-1">
-              <label className="block text-2xs font-bold uppercase tracking-wider text-slate-700">
-                User ID / Email
+            <div className="space-y-1.5">
+              <label htmlFor="login-id" className="text-xs font-medium text-ink-2">
+                Employee ID or email
               </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  required
-                  value={userId}
-                  onChange={(e) => setUserId(e.target.value)}
-                  placeholder="Enter your email or user ID"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:outline-hidden text-slate-900 font-medium"
-                />
-              </div>
+              <input
+                id="login-id"
+                type="text"
+                required
+                autoComplete="username"
+                value={userId}
+                onChange={(e) => setUserId(e.target.value)}
+                placeholder="SAUD-1092 or name@audit.gov.in"
+                className="field h-11"
+              />
             </div>
 
-            {/* Password */}
-            <div className="space-y-1">
-              <label className="block text-2xs font-bold uppercase tracking-wider text-slate-700">
+            <div className="space-y-1.5">
+              <label htmlFor="login-password" className="text-xs font-medium text-ink-2">
                 Password
               </label>
               <div className="relative">
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   required
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="w-full px-3 pr-10 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:outline-hidden text-slate-900 font-mono"
+                  className="field h-11 pr-11 font-mono"
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-ink-3 hover:text-ink"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
 
-            {/* Remember Me & Forgot Password */}
-            <div className="flex items-center justify-between text-2xs">
-              <label className="flex items-center gap-1.5 text-slate-600 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-600"
-                />
-                <span>Remember me</span>
-              </label>
-              <a href="#forgot" className="text-blue-600 hover:underline font-semibold">
-                Forgot Password?
-              </a>
-            </div>
-
-            {/* Primary Login Button */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold py-2.5 px-4 rounded-lg shadow-md shadow-blue-500/20 text-xs flex items-center justify-center gap-2 transition-transform active:scale-98 cursor-pointer disabled:opacity-75"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>{isLoading ? 'Verifying Session...' : 'Login'}</span>
+            <button type="submit" disabled={isLoading} className={`btn h-11 w-full ${sso?.enabled ? 'btn-ghost' : 'btn-primary'}`}>
+              {isLoading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Lock className="h-4 w-4" aria-hidden="true" />}
+              {isLoading ? 'Verifying…' : 'Sign in'}
+              {!isLoading && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
             </button>
           </form>
 
-          {/* Divider */}
-          <div className="relative my-4">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-200" />
-            </div>
-            <div className="relative flex justify-center text-[10px] uppercase font-bold text-slate-400">
-              <span className="bg-white px-2">OR</span>
-            </div>
-          </div>
-
-          {/* Government SSO CTA */}
-          <button
-            onClick={() => handleSSOLogin('Senior Auditor', 'SAUD-1092')}
-            className="w-full bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-800 font-bold py-2 px-4 rounded-lg text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <span>🏛️</span>
-            <span>Login with Government SSO</span>
-          </button>
-
-          {/* Bottom Security Note */}
-          <div className="text-center text-[10px] text-slate-400 mt-4">
-            Only authorized users are allowed to access this system.
-          </div>
+          <p className="mt-6 text-center text-3xs text-ink-3">
+            {sso && !sso.enabled ? 'Government SSO is not configured on this deployment. ' : ''}
+            Access is limited to authorised audit staff, and all activity is logged. Forgot your password? Contact your administrator.
+          </p>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

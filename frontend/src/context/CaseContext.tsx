@@ -25,7 +25,7 @@ const CaseContext = createContext<CaseContextType | undefined>(undefined);
 
 export const CaseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const queryClient = useQueryClient();
-  const { currentUser } = useAuth();
+  const { currentUser, isAuthenticated } = useAuth();
 
   const {
     data: apiResponse,
@@ -36,6 +36,8 @@ export const CaseProvider: React.FC<{ children: React.ReactNode }> = ({ children
     queryKey: ['investigations'],
     queryFn: () => apiClient.getInvestigations({ page_size: 100 }),
     staleTime: 5000,
+    // Only fetch once a verified session exists; avoids a 401 on the login screen.
+    enabled: isAuthenticated,
   });
 
   // Map backend responses to domain cases

@@ -2,6 +2,7 @@
 
 from backend.db.models import (
     AuditLog,
+    AuditorLabel,
     Award,
     Bid,
     Buyer,
@@ -41,4 +42,5 @@ __all__ = [
     "Vendor",
     "Award",
     "Bid",
+    "AuditorLabel",
 ]

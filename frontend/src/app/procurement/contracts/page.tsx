@@ -7,6 +7,7 @@ import { useTenders } from '@/api/hooks';
 import { RiskBand } from '@/api/types';
 import { RiskBadge } from '@/components/common/RiskBadge';
 import { exportToCsv } from '@/utils/export';
+import { parseRedFlags } from '@/utils/adapters';
 
 export default function ContractsListPage() {
   const [search, setSearch] = useState('');
@@ -48,7 +49,7 @@ export default function ContractsListPage() {
       t.date_published || 'N/A',
       Math.round(t.risk_score || 0),
       t.risk_band || 'Low',
-      (t.red_flags || []).length,
+      parseRedFlags(t.red_flags).length,
     ]);
     exportToCsv('procurement_tenders_registry.csv', headers, rows);
   };

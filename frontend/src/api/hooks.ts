@@ -22,6 +22,9 @@ import {
   TenderScoreRequest,
   TenderScoreResponse,
   AuditLogItem,
+  VendorListItem,
+  VendorDetail,
+  VendorsFilterParams,
 } from './types';
 
 // Query Keys
@@ -32,6 +35,8 @@ export const queryKeys = {
   tender: (id: string) => ['tender', id] as const,
   buyers: (params?: { page?: number; page_size?: number; search?: string }) => ['buyers', params] as const,
   buyer: (id: string) => ['buyer', id] as const,
+  vendors: (params?: VendorsFilterParams) => ['vendors', params] as const,
+  vendor: (id: string) => ['vendor', id] as const,
   statsOverview: ['stats', 'overview'] as const,
   investigations: (params?: { page?: number; page_size?: number; status?: InvestigationStatus; priority?: InvestigationPriority; tender_id?: string }) => ['investigations', params] as const,
   investigation: (id: string) => ['investigation', id] as const,
@@ -53,6 +58,27 @@ export function useTender(id: string, options?: Partial<UseQueryOptions<TenderDe
   return useQuery({
     queryKey: queryKeys.tender(id),
     queryFn: () => apiClient.getTender(id),
+    enabled: Boolean(id),
+    staleTime: 60000,
+    ...options,
+  });
+}
+
+// --- Vendors Hooks ---
+export function useVendors(params: VendorsFilterParams = {}, options?: Partial<UseQueryOptions<PaginatedResponse<VendorListItem>, Error>>) {
+  return useQuery({
+    queryKey: queryKeys.vendors(params),
+    queryFn: () => apiClient.getVendors(params),
+    placeholderData: (previousData) => previousData,
+    staleTime: 60000,
+    ...options,
+  });
+}
+
+export function useVendor(id: string, options?: Partial<UseQueryOptions<VendorDetail, Error>>) {
+  return useQuery({
+    queryKey: queryKeys.vendor(id),
+    queryFn: () => apiClient.getVendor(id),
     enabled: Boolean(id),
     staleTime: 60000,
     ...options,

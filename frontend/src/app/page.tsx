@@ -1,501 +1,339 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  Shield,
-  Search,
-  FileText,
-  Building,
-  AlertTriangle,
-  CheckCircle2,
-  ChevronRight,
-  BarChart3,
-  Globe,
-  Brain,
   ShieldCheck,
-  Share2,
-  Lock,
   ArrowRight,
-  FileSpreadsheet,
-  Users,
-  Clock,
-  Megaphone,
-  Sparkles,
-  User,
-  ExternalLink
+  Search,
+  Radar,
+  Brain,
+  Network,
+  ScrollText,
+  Database,
+  Gauge,
+  FileSearch,
+  Gavel,
+  Moon,
+  Sun,
+  Loader2,
+  ChevronRight,
+  type LucideIcon,
 } from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
 import { useTenders } from '@/api/hooks';
+import { useTheme } from '@/lib/theme';
+import { useAuth } from '@/context/AuthContext';
+import { RiskBadge } from '@/components/common/RiskBadge';
+import { formatInrCrore } from '@/utils/format';
+
+const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
+  { icon: Radar, title: 'Anomaly detection', body: 'Isolation-forest and rule indicators flag single bidders, short windows, price outliers and split purchases.' },
+  { icon: Brain, title: 'Explainable scoring', body: 'Every 0–100 score breaks down into the red flags behind it, so an auditor can check the reasoning.' },
+  { icon: Network, title: 'Relationship network', body: 'Contract awards are linked into a vendor–project graph that exposes repeat winners and clusters.' },
+  { icon: ScrollText, title: 'Evidence-grade trail', body: 'Cases, notes and escalations are written to a hash-chained audit log that shows any tampering.' },
+];
+
+const PIPELINE: { icon: LucideIcon; step: string; title: string; body: string }[] = [
+  { icon: Database, step: '01', title: 'Ingest', body: 'Assam OCDS tender notices and World Bank contract awards, normalised and de-duplicated.' },
+  { icon: Gauge, step: '02', title: 'Score', body: 'Calibrated risk bands: Low, Medium, High and Critical.' },
+  { icon: FileSearch, step: '03', title: 'Explain', body: 'Ranked red flags with plain-language reasons for each notice.' },
+  { icon: Gavel, step: '04', title: 'Investigate', body: 'Open a dossier, attach evidence, escalate with a second reviewer.' },
+];
+
+const CATEGORIES = [
+  { value: 'All', label: 'All categories' },
+  { value: 'Works', label: 'Works' },
+  { value: 'Goods', label: 'Goods' },
+  { value: 'Services', label: 'Services' },
+];
+
+/** Decorative product preview. It shows the interface shape only, not data. */
+function ConsolePreview() {
+  const rows = [
+    { w: '78%', band: 'CRITICAL' as const },
+    { w: '64%', band: 'HIGH' as const },
+    { w: '71%', band: 'HIGH' as const },
+    { w: '55%', band: 'MEDIUM' as const },
+    { w: '68%', band: 'LOW' as const },
+  ];
+  const tone = { CRITICAL: 'bg-risk-critical', HIGH: 'bg-risk-high', MEDIUM: 'bg-risk-medium', LOW: 'bg-risk-low' };
+  return (
+    <div aria-hidden="true" className="panel-glow relative overflow-hidden p-4 shadow-panel">
+      <div className="mb-4 flex items-center gap-2">
+        <span className="h-2.5 w-2.5 rounded-full bg-risk-critical/70" />
+        <span className="h-2.5 w-2.5 rounded-full bg-risk-medium/70" />
+        <span className="h-2.5 w-2.5 rounded-full bg-risk-low/70" />
+        <span className="ml-3 h-5 flex-1 rounded-md bg-surface-2 ring-1 ring-line" />
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="rounded-lg bg-surface-2/70 p-2.5 ring-1 ring-line">
+            <div className="h-1.5 w-10 rounded bg-ink-3/30" />
+            <div className="mt-2 h-4 w-14 rounded bg-ink/20" />
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex h-20 items-end gap-1.5 rounded-lg bg-surface-2/50 p-2.5 ring-1 ring-line">
+        {[38, 52, 44, 70, 62, 86, 74, 92].map((h, i) => (
+          <span key={i} className="flex-1 rounded-t-[3px] bg-series-1/80" style={{ height: `${h}%` }} />
+        ))}
+      </div>
+      <div className="mt-3 space-y-1.5">
+        {rows.map((r, i) => (
+          <div key={i} className="flex items-center gap-2 rounded-md bg-surface-2/40 px-2 py-1.5 ring-1 ring-line/70">
+            <span className={`h-2 w-2 rounded-full ${tone[r.band]}`} />
+            <span className="h-1.5 rounded bg-ink-3/30" style={{ width: r.w }} />
+            <span className={`ml-auto h-3 w-9 rounded ${tone[r.band]} opacity-30`} />
+          </div>
+        ))}
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-24 animate-scan bg-gradient-to-b from-accent/0 via-accent/10 to-accent/0" />
+    </div>
+  );
+}
 
 export default function HomePage() {
-  const router = useRouter();
-
-  // Search & Filter for Tenders Section
+  const { theme, toggle } = useTheme();
+  const { isAuthenticated } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('All');
+  const [category, setCategory] = useState('All');
 
-  const { data: tendersData, isLoading: isTendersLoading } = useTenders({
+  const { data, isLoading, isError } = useTenders({
     search: searchQuery.trim() || undefined,
-    category: categoryFilter === 'All' ? undefined : categoryFilter,
-    page_size: 6,
+    category: category === 'All' ? undefined : category,
+    page_size: 8,
   });
-
-  const liveTenders = tendersData?.items || [];
+  const tenders = data?.items ?? [];
+  const workspaceHref = isAuthenticated ? '/overview' : '/login';
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 font-sans flex flex-col selection:bg-blue-600 selection:text-white">
-      
-      {/* 1. TOP NAVBAR (Matching Mockup) */}
-      <nav className="h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 md:px-12 flex items-center justify-between sticky top-0 z-50 shadow-2xs">
-        {/* Left: Brand / Logo */}
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-sm">
-            <Shield className="w-4.5 h-4.5 text-white" />
+    <div className="relative min-h-screen overflow-x-hidden text-ink">
+      {/* Ambient backdrop */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[900px]">
+        <div className="grid-backdrop absolute inset-0 [mask-image:radial-gradient(ellipse_at_top,black_25%,transparent_70%)]" />
+        <div className="absolute -top-40 left-1/2 h-[600px] w-[900px] -translate-x-1/2 rounded-full bg-accent/10 blur-[140px]" />
+        <div className="absolute right-0 top-64 h-80 w-80 rounded-full bg-accent-2/10 blur-[120px]" />
+      </div>
+
+      {/* Nav */}
+      <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/70 backdrop-blur-xl">
+        <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 md:px-8" aria-label="Main">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-accent to-accent-2 shadow-glow">
+              <ShieldCheck className="h-4 w-4 text-canvas" aria-hidden="true" />
+            </span>
+            <span className="font-display text-sm font-semibold tracking-tight">
+              Procurement<span className="text-accent">Auditor</span>
+            </span>
+          </Link>
+          <div className="hidden items-center gap-7 text-xs font-medium text-ink-3 md:flex">
+            <a href="#capabilities" className="transition-colors hover:text-ink">Capabilities</a>
+            <a href="#how" className="transition-colors hover:text-ink">How it works</a>
+            <a href="#registry" className="transition-colors hover:text-ink">Public registry</a>
           </div>
-          <div>
-            <div className="font-extrabold text-xs md:text-sm text-slate-900 tracking-tight leading-tight uppercase font-sans">
-              AI PUBLIC PROCUREMENT AUDITOR
-            </div>
-            <div className="text-[10px] text-slate-500 font-medium leading-tight">
-              Government of India <span className="text-slate-300">|</span> CVC
-            </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="grid h-9 w-9 place-items-center rounded-lg border border-line text-ink-3 transition-colors hover:text-ink"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <Link href={workspaceHref} className="btn btn-primary">
+              {isAuthenticated ? 'Open workspace' : 'Sign in'}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
-        </div>
+        </nav>
+      </header>
 
-        {/* Center Nav Links */}
-        <div className="hidden lg:flex items-center gap-7 text-xs font-semibold text-slate-600">
-          <a href="#" className="text-blue-600 border-b-2 border-blue-600 pb-0.5 font-bold">
-            Home
-          </a>
-          <a href="#about" className="hover:text-blue-600 transition-colors">
-            About
-          </a>
-          <a href="#features" className="hover:text-blue-600 transition-colors">
-            Features
-          </a>
-          <a href="#tenders" className="hover:text-blue-600 transition-colors">
-            Tenders & RFPs
-          </a>
-          <a href="#vigilance" className="hover:text-blue-600 transition-colors">
-            Vigilance & XAI
-          </a>
-          <a href="#analytics" className="hover:text-blue-600 transition-colors">
-            Analytics
-          </a>
-          <a href="#help" className="hover:text-blue-600 transition-colors">
-            Help
-          </a>
-        </div>
-
-        {/* Right Actions: Language & Login */}
-        <div className="flex items-center gap-3">
-          <button className="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md border border-slate-200 transition-colors">
-            हिन्दी
-          </button>
-          <button
-            onClick={() => router.push('/login')}
-            className="bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs px-4 py-2 rounded-lg flex items-center gap-1.5 shadow-sm shadow-blue-500/20 transition-all hover:shadow cursor-pointer"
-          >
-            <Lock className="w-3.5 h-3.5" />
-            <span>Login</span>
-          </button>
-        </div>
-      </nav>
-
-      {/* 2. FULL-WIDTH PANORAMIC HERO SECTION (Covering First-Look Area) */}
-      <section className="relative overflow-hidden bg-[#0A1E38] text-white min-h-[460px] md:min-h-[520px] flex items-center px-4 md:px-12 border-b border-blue-900/50">
-        
-        {/* Panoramic Background Architecture Layer (Rashtrapati Bhavan / Parliament Neoclassical Dome Motif) */}
-        <div 
-          className="absolute inset-0 bg-cover bg-center opacity-25 mix-blend-luminosity pointer-events-none"
-          style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 600' width='1440' height='600'%3E%3Cdefs%3E%3ClinearGradient id='grad' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%231E3A8A' stop-opacity='0.4'/%3E%3Cstop offset='100%25' stop-color='%230F172A' stop-opacity='0.8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1440' height='600' fill='url(%23grad)'/%3E%3C!-- Central Parliament Dome Silhouette --%3E%3Cpath d='M720 120 C 650 120, 600 180, 600 240 L 840 240 C 840 180, 790 120, 720 120 Z' fill='%2394A3B8' opacity='0.35'/%3E%3Crect x='705' y='60' width='30' height='60' fill='%2394A3B8' opacity='0.4'/%3E%3Cpolygon points='720,20 705,60 735,60' fill='%23F59E0B' opacity='0.7'/%3E%3C!-- Grand Colonnade Base --%3E%3Crect x='480' y='240' width='480' height='120' fill='%2364748B' opacity='0.25'/%3E%3C!-- Pillars --%3E%3Cg fill='%23CBD5E1' opacity='0.3'%3E%3Crect x='510' y='260' width='14' height='100'/%3E%3Crect x='550' y='260' width='14' height='100'/%3E%3Crect x='590' y='260' width='14' height='100'/%3E%3Crect x='630' y='260' width='14' height='100'/%3E%3Crect x='670' y='260' width='14' height='100'/%3E%3Crect x='710' y='260' width='14' height='100'/%3E%3Crect x='750' y='260' width='14' height='100'/%3E%3Crect x='790' y='260' width='14' height='100'/%3E%3Crect x='830' y='260' width='14' height='100'/%3E%3Crect x='870' y='260' width='14' height='100'/%3E%3Crect x='910' y='260' width='14' height='100'/%3E%3C/g%3E%3C!-- Extended Secretariat Wings --%3E%3Crect x='100' y='280' width='380' height='160' fill='%23475569' opacity='0.2'/%3E%3Crect x='960' y='280' width='380' height='160' fill='%23475569' opacity='0.2'/%3E%3C/svg%3E")`
-          }}
-        />
-
-        {/* Cyber Neon Gradient Overlay & Digital Circuit Glow */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#061830] via-[#0A2242]/90 to-[#041021]/95 pointer-events-none" />
-        <div className="absolute right-12 top-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-blue-500/15 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center relative z-10 py-10">
-          
-          {/* Left Hero Content */}
-          <div className="lg:col-span-7 space-y-6">
-            
-            <div className="space-y-2">
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight leading-[1.12] text-white">
-                AI-Powered Oversight for <br />
-                <span className="text-blue-400">
-                  Transparent Public Procurement
-                </span>
-              </h1>
-
-              <p className="text-xs sm:text-sm md:text-base text-slate-300 leading-relaxed max-w-xl font-normal pt-2">
-                Automated anomaly detection, XAI risk scoring and real-time vigilance to ensure integrity, fairness and efficiency in government tenders and public sector spending.
-              </p>
-            </div>
-
-            {/* CTAs matching design */}
-            <div className="flex flex-wrap items-center gap-4 pt-2">
-              <button
-                onClick={() => router.push('/login')}
-                className="bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold text-xs md:text-sm px-6 py-3 rounded-lg shadow-lg shadow-blue-600/30 flex items-center gap-2 transition-transform active:scale-95 cursor-pointer"
-              >
-                <User className="w-4 h-4" />
-                <span>Enter Auditor Workspace</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-
-              <a
-                href="#tenders"
-                className="bg-slate-800/60 hover:bg-slate-800 text-white font-semibold text-xs md:text-sm px-6 py-3 rounded-lg border border-slate-600/60 backdrop-blur-xs transition-colors flex items-center gap-2"
-              >
-                <Search className="w-4 h-4 text-slate-300" />
-                <span>Browse Public Tenders</span>
+      <main>
+        {/* Hero */}
+        <section className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 pt-16 md:px-8 lg:grid-cols-[1.15fr_1fr] lg:pt-24">
+          <div className="animate-fade-up">
+            <span className="chip text-accent">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-accent" />
+              </span>
+              Integrity intelligence for Assam public procurement
+            </span>
+            <h1 className="mt-5 font-display text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
+              Find the tenders that
+              <br />
+              <span className="text-gradient">deserve a second look.</span>
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-2">
+              An audit console that scores every procurement notice for risk, explains each red flag in plain language, maps repeat winners across projects, and keeps an evidence-grade case trail.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link href={workspaceHref} className="btn btn-primary h-11 px-5">
+                Enter auditor workspace
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <a href="#registry" className="btn btn-ghost h-11 px-5">
+                <Search className="h-4 w-4" aria-hidden="true" />
+                Browse public tenders
               </a>
             </div>
-          </div>
-
-          {/* Right Holographic AI Cyber Illustration (Matching image layout) */}
-          <div className="lg:col-span-5 relative flex items-center justify-center min-h-[320px]">
-            
-            {/* Center Blueprint Document Hologram */}
-            <div className="relative w-72 h-80 bg-gradient-to-b from-blue-900/40 to-slate-900/80 rounded-2xl border border-cyan-400/40 p-5 shadow-2xl backdrop-blur-md flex flex-col justify-between overflow-hidden">
-              
-              {/* Document Header lines */}
-              <div className="space-y-2 border-b border-cyan-400/20 pb-3">
-                <div className="flex items-center justify-between">
-                  <div className="h-3 w-20 bg-cyan-400/40 rounded" />
-                  <div className="h-2.5 w-10 bg-cyan-400/20 rounded" />
-                </div>
-                <div className="h-2 w-32 bg-cyan-400/20 rounded" />
-              </div>
-
-              {/* Center Magnifying Glass examining Shield */}
-              <div className="my-auto flex items-center justify-center relative py-4">
-                <div className="w-24 h-24 rounded-full bg-cyan-500/10 border-2 border-cyan-400/50 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-                  <ShieldCheck className="w-12 h-12 text-cyan-400" />
-                </div>
-                {/* Magnifying glass handle representation */}
-                <div className="absolute right-12 bottom-4 w-6 h-2 bg-cyan-400/60 rounded rotate-45" />
-              </div>
-
-              {/* Document Footer lines */}
-              <div className="space-y-1.5 pt-2 border-t border-cyan-400/20">
-                <div className="h-2 w-full bg-cyan-400/20 rounded" />
-                <div className="h-2 w-3/4 bg-cyan-400/20 rounded" />
-              </div>
-
-              {/* Circuit Grid Pattern */}
-              <div className="absolute inset-0 bg-[radial-gradient(#38bdf8_1px,transparent_1px)] [background-size:12px_12px] opacity-20 pointer-events-none" />
-            </div>
-
-            {/* Floating Holographic Badges (Positioned around document like mockup) */}
-            
-            {/* 1. Top Left: Fraud Detection */}
-            <div className="absolute -top-3 -left-4 sm:left-2 bg-[#0C274A] border border-cyan-400/60 text-white px-3.5 py-1.5 rounded-xl shadow-xl flex items-center gap-2 backdrop-blur-md">
-              <ShieldCheck className="w-4 h-4 text-cyan-400" />
-              <span className="text-2xs font-bold tracking-wide">Fraud Detection</span>
-            </div>
-
-            {/* 2. Top Right: Risk Scoring */}
-            <div className="absolute -top-3 -right-4 sm:right-2 bg-[#0C274A] border border-cyan-400/60 text-white px-3.5 py-1.5 rounded-xl shadow-xl flex items-center gap-2 backdrop-blur-md">
-              <BarChart3 className="w-4 h-4 text-cyan-400" />
-              <span className="text-2xs font-bold tracking-wide">Risk Scoring</span>
-            </div>
-
-            {/* 3. Bottom Left: XAI Explanations */}
-            <div className="absolute -bottom-3 -left-4 sm:left-2 bg-[#0C274A] border border-cyan-400/60 text-white px-3.5 py-1.5 rounded-xl shadow-xl flex items-center gap-2 backdrop-blur-md">
-              <Brain className="w-4 h-4 text-cyan-400" />
-              <span className="text-2xs font-bold tracking-wide">XAI Explanations</span>
-            </div>
-
-            {/* 4. Bottom Right: Real-time Monitoring */}
-            <div className="absolute -bottom-3 -right-4 sm:right-2 bg-[#0C274A] border border-cyan-400/60 text-white px-3.5 py-1.5 rounded-xl shadow-xl flex items-center gap-2 backdrop-blur-md">
-              <Clock className="w-4 h-4 text-cyan-400" />
-              <span className="text-2xs font-bold tracking-wide">Real-time Monitoring</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. METRICS RIBBON (Exact Match to Mockup) */}
-      <section className="bg-white border-b border-slate-200 py-6 px-4 md:px-12 shadow-xs">
-        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-6 items-center">
-          
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold shrink-0 border border-blue-100">
-              <FileText className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-xl md:text-2xl font-black text-slate-900 font-sans tracking-tight">27,001+</div>
-              <div className="text-2xs text-slate-500 font-medium">Tenders Analyzed</div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold shrink-0 border border-sky-100">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-xl md:text-2xl font-black text-slate-900 font-sans tracking-tight">12,842+</div>
-              <div className="text-2xs text-slate-500 font-medium">Anomalies Detected</div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold shrink-0 border border-indigo-100">
-              <Users className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-xl md:text-2xl font-black text-slate-900 font-sans tracking-tight">2,340+</div>
-              <div className="text-2xs text-slate-500 font-medium">Departments Onboarded</div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shrink-0 border border-emerald-100">
-              <Clock className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-xl md:text-2xl font-black text-slate-900 font-sans tracking-tight">99.6%</div>
-              <div className="text-2xs text-slate-500 font-medium">System Uptime</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. KEY FEATURES SECTION (Exact Match to Mockup) */}
-      <section className="py-16 px-4 md:px-12 bg-[#F8FAFC]" id="features">
-        <div className="max-w-7xl mx-auto space-y-10">
-          
-          <div className="text-center space-y-1.5 max-w-2xl mx-auto">
-            <h2 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Key Features
-            </h2>
-            <p className="text-xs md:text-sm text-slate-500 font-medium">
-              Advanced AI and analytics to strengthen procurement governance
+            <p className="mt-6 max-w-lg text-2xs text-ink-3">
+              Risk scores are investigative leads that support auditor judgement. They are not legal findings of wrongdoing.
             </p>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            
-            {/* Card 1: Anomaly Detection */}
-            <div className="bg-white rounded-xl border border-slate-200/90 p-6 shadow-xs hover:shadow-md transition-shadow space-y-3">
-              <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-                <Brain className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-900">Anomaly Detection</h3>
-              <p className="text-2xs text-slate-500 leading-relaxed">
-                Identifies suspicious patterns in tenders, bids and payments using machine learning.
-              </p>
-            </div>
-
-            {/* Card 2: XAI Risk Scoring */}
-            <div className="bg-white rounded-xl border border-slate-200/90 p-6 shadow-xs hover:shadow-md transition-shadow space-y-3">
-              <div className="w-10 h-10 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center font-bold">
-                <BarChart3 className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-900">XAI Risk Scoring</h3>
-              <p className="text-2xs text-slate-500 leading-relaxed">
-                Explains risk factors with SHAP-based insights for transparent decisions.
-              </p>
-            </div>
-
-            {/* Card 3: Continuous Vigilance */}
-            <div className="bg-white rounded-xl border border-slate-200/90 p-6 shadow-xs hover:shadow-md transition-shadow space-y-3">
-              <div className="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-900">Continuous Vigilance</h3>
-              <p className="text-2xs text-slate-500 leading-relaxed">
-                Monitors tenders and contracts in real-time for irregularities and red flags.
-              </p>
-            </div>
-
-            {/* Card 4: Network Analytics */}
-            <div className="bg-white rounded-xl border border-slate-200/90 p-6 shadow-xs hover:shadow-md transition-shadow space-y-3">
-              <div className="w-10 h-10 rounded-lg bg-cyan-50 text-cyan-600 flex items-center justify-center font-bold">
-                <Share2 className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-900">Network Analytics</h3>
-              <p className="text-2xs text-slate-500 leading-relaxed">
-                Detects collusion and link relationships between entities and bidders.
-              </p>
-            </div>
+          <div className="relative animate-fade-up [animation-delay:120ms]">
+            <ConsolePreview />
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* 5. LATEST UPDATES RIBBON (Matching Mockup) */}
-      <section className="bg-[#091D34] text-white px-4 md:px-12 py-3 border-t border-blue-900/50">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 text-xs">
-          <div className="flex items-center gap-3 overflow-hidden">
-            <div className="flex items-center gap-1.5 text-slate-300 font-bold shrink-0">
-              <Megaphone className="w-4 h-4 text-blue-400" />
-              <span>Latest Updates</span>
-            </div>
-            <span className="bg-amber-400 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded uppercase shrink-0">
-              NEW
-            </span>
-            <span className="text-slate-300 text-2xs truncate">
-              CVC Vigilance Advisory: Continuous Machine Learning Risk Screening is active for 34,232 Central Tenders.
-            </span>
+        {/* Capabilities */}
+        <section id="capabilities" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-16 md:px-8">
+          <div className="max-w-2xl">
+            <div className="eyebrow text-accent">Capabilities</div>
+            <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight">Built for the audit desk, not the boardroom.</h2>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 cursor-pointer" />
-        </div>
-      </section>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {FEATURES.map(({ icon: Icon, title, body }) => (
+              <article key={title} className="panel group p-5 transition-all hover:-translate-y-0.5 hover:shadow-glow">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent/10 text-accent ring-1 ring-accent/20 transition-colors group-hover:bg-accent group-hover:text-canvas">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h3 className="mt-4 text-sm font-semibold">{title}</h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-ink-3">{body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
 
-      {/* 6. PUBLIC TENDERS SECTION (Fully Scrollable Table) */}
-      <section className="py-12 px-4 md:px-12 bg-white border-t border-slate-200" id="tenders">
-        <div className="max-w-7xl mx-auto space-y-6">
-          
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        {/* Pipeline */}
+        <section id="how" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-16 md:px-8">
+          <div className="max-w-2xl">
+            <div className="eyebrow text-accent">How it works</div>
+            <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight">From raw notice to case file in four steps.</h2>
+          </div>
+          <ol className="relative mt-10 grid gap-4 md:grid-cols-4">
+            <span aria-hidden="true" className="absolute left-0 right-0 top-6 hidden h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent md:block" />
+            {PIPELINE.map(({ icon: Icon, step, title, body }) => (
+              <li key={step} className="relative">
+                <span className="relative grid h-12 w-12 place-items-center rounded-2xl border border-accent/30 bg-surface text-accent shadow-glow">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="mt-4 font-mono text-3xs text-ink-3">STEP {step}</div>
+                <h3 className="mt-1 text-sm font-semibold">{title}</h3>
+                <p className="mt-1 text-xs leading-relaxed text-ink-3">{body}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* Public registry */}
+        <section id="registry" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-16 md:px-8">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
-              <div className="text-2xs font-bold uppercase tracking-wider text-blue-600">Public Registry</div>
-              <h2 className="text-xl md:text-2xl font-extrabold text-slate-900">
-                Published Tenders & Procurement Schedule
-              </h2>
+              <div className="eyebrow text-accent">Public registry</div>
+              <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight">Published tender notices</h2>
+              <p className="mt-1 text-xs text-ink-3">Live records from the Assam OCDS dataset.</p>
             </div>
-            
-            {/* Search & Filter Controls */}
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" aria-hidden="true" />
                 <input
-                  type="text"
+                  type="search"
                   value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)}
-                  placeholder="Search ref no, title, buyer..."
-                  className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-hidden focus:border-blue-600 text-slate-800 w-56 sm:w-64"
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search reference, title, buyer…"
+                  aria-label="Search public tenders"
+                  className="field h-10 w-64 pl-9"
                 />
               </div>
-
-              <select
-                value={categoryFilter}
-                onChange={e => setCategoryFilter(e.target.value)}
-                className="text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-700 focus:outline-hidden"
-              >
-                <option value="All">All Categories</option>
-                <option value="Works">Civil Works</option>
-                <option value="Goods">Goods & Supplies</option>
-                <option value="Services">Services</option>
-              </select>
+              <div className="flex rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="Category">
+                {CATEGORIES.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    onClick={() => setCategory(c.value)}
+                    aria-pressed={category === c.value}
+                    className={`rounded-md px-3 py-1.5 text-2xs font-medium transition-colors ${category === c.value ? 'bg-accent/15 text-accent' : 'text-ink-3 hover:text-ink'}`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Table Container */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div className="panel mt-6 overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="gov-table w-full text-left">
                 <thead>
-                  <tr className="bg-slate-50 text-slate-600 text-2xs uppercase tracking-wider font-bold border-b border-slate-200">
-                    <th className="py-3 px-4">Tender Title & Reference</th>
-                    <th className="py-3 px-4">Department / Buyer</th>
-                    <th className="py-3 px-4">Closing Date</th>
-                    <th className="py-3 px-4 text-right">Value (₹)</th>
-                    <th className="py-3 px-4 text-center">AI Audit Status</th>
+                  <tr>
+                    <th>Notice</th>
+                    <th>Procuring department</th>
+                    <th>Published</th>
+                    <th className="text-right">Estimated value</th>
+                    <th>Screening</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {liveTenders.map((c) => (
-                    <tr key={c.tender_id} className="hover:bg-blue-50/40 transition-colors">
-                      <td className="py-3.5 px-4">
-                        <Link
-                          href={`/procurement/contracts/${c.tender_id}`}
-                          className="font-bold text-slate-900 hover:text-blue-600 cursor-pointer line-clamp-1"
-                        >
-                          {c.title}
-                        </Link>
-                        <div className="text-2xs font-mono text-slate-400 mt-0.5">
-                          Ref: {c.ocid}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="text-slate-800 font-semibold text-2xs truncate max-w-xs">{c.buyer_name || 'Procuring Authority'}</div>
-                        <div className="text-[10px] text-slate-500">{c.category || 'Works'}</div>
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-2xs font-mono text-slate-600">
-                        {c.date_published ? c.date_published.substring(0, 10) : '2026-01-01'}
-                      </td>
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap font-mono font-bold text-slate-900 text-2xs">
-                        ₹{(((c.estimated_value || 0)) / 100000).toFixed(2)} L
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        {c.risk_band === 'Low' || !c.risk_band ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Low Risk
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-amber-50 text-amber-700 px-2.5 py-0.5 rounded-full border border-amber-200">
-                            <AlertTriangle className="w-3 h-3 text-amber-600" /> Screened ({c.risk_band})
-                          </span>
-                        )}
+                <tbody>
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan={5} className="py-12 text-center text-xs text-ink-3">
+                        <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-accent" aria-hidden="true" />
+                        Loading notices…
                       </td>
                     </tr>
-                  ))}
+                  ) : isError ? (
+                    <tr>
+                      <td colSpan={5} className="py-12 text-center text-xs text-ink-3">The registry is unavailable right now. Check that the API is running.</td>
+                    </tr>
+                  ) : tenders.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-12 text-center text-xs text-ink-3">No notices match this search.</td>
+                    </tr>
+                  ) : (
+                    tenders.map((t) => (
+                      <tr key={t.tender_id} className="group">
+                        <td className="max-w-md">
+                          <Link href={`/procurement/contracts/${t.tender_id}`} className="line-clamp-1 font-medium text-ink group-hover:text-accent">
+                            {t.title}
+                          </Link>
+                          <div className="mt-0.5 font-mono text-3xs text-ink-3">{t.ocid}</div>
+                        </td>
+                        <td>
+                          <div className="max-w-xs truncate text-xs text-ink-2">{t.buyer_name || 'Procuring authority'}</div>
+                          <div className="text-3xs text-ink-3">{t.category || '—'}</div>
+                        </td>
+                        <td className="whitespace-nowrap font-mono text-2xs text-ink-3">{t.date_published ? t.date_published.slice(0, 10) : '—'}</td>
+                        <td className="whitespace-nowrap text-right font-mono text-xs tabular-nums">{formatInrCrore(t.estimated_value, 2)}</td>
+                        <td>{t.risk_band ? <RiskBadge level={t.risk_band} score={Math.round(t.risk_score ?? 0)} size="sm" /> : <span className="text-3xs text-ink-3">Not scored</span>}</td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
-
-            <div className="p-3 bg-slate-50 border-t border-slate-200 text-center text-2xs text-slate-500">
-              Showing {liveTenders.length} live public procurement entries from Assam OCDS database.
+            <div className="flex items-center justify-between border-t border-line px-4 py-3 text-2xs text-ink-3">
+              <span>
+                Showing {tenders.length} of {data?.total?.toLocaleString('en-IN') ?? '—'} notices
+              </span>
+              <Link href={workspaceHref} className="inline-flex items-center gap-1 font-semibold text-accent hover:underline">
+                Full search in the workspace <ChevronRight className="h-3 w-3" aria-hidden="true" />
+              </Link>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
-      {/* 7. OFFICIAL FOOTER (Exact Match to Mockup) */}
-      <footer className="bg-[#051324] text-slate-400 text-2xs py-10 px-4 md:px-12 border-t border-slate-800">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-          
-          {/* Col 1: Govt Info (5 cols) */}
-          <div className="md:col-span-5 space-y-3">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded bg-white/10 flex items-center justify-center text-lg">
-                🏛️
-              </div>
-              <div>
-                <div className="text-white font-bold text-xs">Government of India</div>
-                <div className="text-slate-400 text-[11px]">Central Vigilance Commission & Ministry of Finance</div>
-              </div>
-            </div>
-            <p className="text-slate-500 leading-relaxed text-[11px] max-w-sm">
-              An AI-assisted national initiative to ensure transparency, anti-corruption safeguards, and fairness across public procurement.
-            </p>
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-8 text-2xs text-ink-3 md:flex-row md:items-center md:justify-between md:px-8">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-accent" aria-hidden="true" />
+            AI Public Procurement Auditor: an audit-support tool for Assam public procurement data.
           </div>
-
-          {/* Col 2: Quick Links (2.5 cols) */}
-          <div className="md:col-span-2 space-y-2">
-            <div className="font-bold text-white text-xs">Quick Links</div>
-            <ul className="space-y-1.5 text-[11px]">
-              <li><a href="#" className="hover:text-white">About Us</a></li>
-              <li><a href="#" className="hover:text-white">Contact</a></li>
-              <li><a href="#" className="hover:text-white">Help & Support</a></li>
-            </ul>
-          </div>
-
-          {/* Col 3: Resources (2.5 cols) */}
-          <div className="md:col-span-2 space-y-2">
-            <div className="font-bold text-white text-xs">Resources</div>
-            <ul className="space-y-1.5 text-[11px]">
-              <li><a href="#" className="hover:text-white">User Manual</a></li>
-              <li><a href="#" className="hover:text-white">FAQ</a></li>
-              <li><a href="#" className="hover:text-white">Terms & Privacy</a></li>
-            </ul>
-          </div>
-
-          {/* Col 4: Tricolor Commitment (2 cols) */}
-          <div className="md:col-span-3 space-y-2 text-right md:text-right">
-            <div className="text-white font-bold text-[11px]">Integrity | Transparency | Accountability</div>
-            <div className="flex items-center justify-end gap-1.5 pt-1">
-              <span className="w-4 h-1 bg-amber-500 rounded-sm" />
-              <span className="w-4 h-1 bg-white rounded-sm" />
-              <span className="w-4 h-1 bg-emerald-600 rounded-sm" />
-            </div>
-            <div className="text-slate-500 text-[10px] mt-1">Building a Corruption Free India</div>
+          <div className="flex gap-5">
+            <a href="#capabilities" className="hover:text-ink">Capabilities</a>
+            <a href="#registry" className="hover:text-ink">Registry</a>
+            <Link href="/login" className="hover:text-ink">Auditor sign-in</Link>
           </div>
         </div>
       </footer>

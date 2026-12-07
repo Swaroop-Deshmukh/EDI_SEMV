@@ -120,9 +120,38 @@ class TenderAwardLinker:
                 match_score = 0.88
 
             if matched_tender:
+                needs_review = False
+                evidence_quality = "strong"
+
+                # Evaluate Tier 3 matches for geographic/project coherence
+                if match_tier == "step_id_token":
+                    contract_desc = str(aw.get("Contract Description", "")).lower()
+                    project_name = str(aw.get("Project Name", "")).lower()
+                    tender_ref = str(matched_tender.get("external_reference", "")).lower()
+
+                    # Positive indicators: explicit Assam project references or matching project acronyms
+                    assam_indicators = ["assam", "iwt", "nhp", "cfms", "aiwtds", "doat"]
+                    has_positive_match = any(
+                        ind in contract_desc or ind in project_name or ind in tender_ref for ind in assam_indicators
+                    )
+
+                    # Explicit negative indicators: references to other specific states without Assam overlap
+                    non_assam_indicators = ["rajasthan", "chennai", "ludhiana", "muktsar", "drip-ii", "prwss"]
+                    has_negative_match = any(
+                        ind in contract_desc or ind in project_name for ind in non_assam_indicators
+                    )
+
+                    if has_negative_match and not has_positive_match:
+                        needs_review = True
+                        evidence_quality = "weak"
+                    elif not has_positive_match:
+                        needs_review = True
+                        evidence_quality = "weak"
+
                 matches.append(
                     {
                         "award_reference": ref_str,
+                        "project_name": aw.get("Project Name", ""),
                         "contract_description": aw.get("Contract Description", ""),
                         "supplier_raw": aw.get("Supplier", ""),
                         "supplier_normalized": normalize_vendor_name(str(aw.get("Supplier", ""))),
@@ -138,6 +167,8 @@ class TenderAwardLinker:
                         "buyer_name": matched_tender.get("buyer_name", ""),
                         "match_tier": match_tier,
                         "match_score": match_score,
+                        "needs_review": needs_review,
+                        "evidence_quality": evidence_quality,
                     }
                 )
 

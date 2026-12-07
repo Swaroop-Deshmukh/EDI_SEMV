@@ -18,6 +18,17 @@ services:
       retries: 5
       start_period: 5s
 
+  # Shared rate-limit counters for all backend workers/replicas
+  redis:
+    image: redis:7-alpine
+    container_name: procurement_redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
   # One-shot database migration, bulk data seeding, and baseline scoring job
   pipeline:
     build:
@@ -53,6 +64,8 @@ services:
         condition: service_healthy
       pipeline:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     ports:
       - "8000:8000"
     environment:
@@ -63,6 +76,7 @@ services:
       SCHEDULER_INTERVAL_HOURS: ${SCHEDULER_INTERVAL_HOURS:-24}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-assam-procurement-auditor-secret-key-phase7}
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-300}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 10s
@@ -74,6 +88,9 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        NEXT_PUBLIC_DEMO_MODE: ${NEXT_PUBLIC_DEMO_MODE:-true}
     container_name: procurement_frontend
     restart: unless-stopped
     depends_on:

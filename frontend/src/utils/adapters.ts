@@ -1,6 +1,15 @@
 import { TenderListItem, TenderDetail, InvestigationResponse } from '@/api/types';
 import { Contract, InvestigationCase, CaseEvidenceItem, CaseNote, CaseTimelineEvent, CaseStatus } from '@/types';
 
+/**
+ * Parse the backend's red_flags field ("A; B" string, or the "NONE" sentinel) into a list of flag codes.
+ * Tolerates an array for forward compatibility.
+ */
+export function parseRedFlags(value: string | string[] | null | undefined): string[] {
+  const parts = Array.isArray(value) ? value : typeof value === 'string' ? value.split(';') : [];
+  return parts.map((f) => f.trim()).filter((f) => f && f.toUpperCase() !== 'NONE');
+}
+
 export function mapTenderToContract(t: TenderListItem | TenderDetail): Contract {
   const tenderId = String(t.tender_id || '');
   const ocid = t.ocid || t.source_tender_id || tenderId;
@@ -32,7 +41,7 @@ export function mapTenderToContract(t: TenderListItem | TenderDetail): Contract 
     relatedInvestigationId: undefined,
     relatedCaseId: undefined,
     relatedContractIds: [],
-    redFlags: t.red_flags || [],
+    redFlags: parseRedFlags(t.red_flags),
   };
 }
 

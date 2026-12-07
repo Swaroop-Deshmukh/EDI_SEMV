@@ -99,6 +99,84 @@ def test_auth_login_preseeded_accounts():
         assert len(data["user"]["permissions"]) > 0
 
 
+def test_auth_login_rejects_wrong_password():
+    res = client.post("/api/v1/auth/login", json={"email": "admin@assam.gov.in", "password": "not-the-password"})
+    assert res.status_code == 401
+
+
+def test_auth_login_rejects_unknown_account():
+    # Previously any email containing "admin" received an administrator token.
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "attacker.admin@example.com", "password": "whatever123", "requested_role": "administrator"},
+    )
+    assert res.status_code == 401
+
+
+def test_auth_login_cannot_escalate_role():
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "auditor@assam.gov.in", "password": "Auditor@2026", "requested_role": "administrator"},
+    )
+    assert res.status_code == 403
+
+
+def test_auth_login_can_downgrade_role():
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@assam.gov.in", "password": "Auditor@2026", "requested_role": "auditor"},
+    )
+    assert res.status_code == 200
+    assert res.json()["user"]["role"] == RoleEnum.AUDITOR.value
+
+
+def test_frontend_persona_accounts_can_log_in():
+    for email, role in [
+        ("rajesh.sharma@audit.gov.in", RoleEnum.AUDITOR.value),
+        ("sunita.deshmukh@audit.gov.in", RoleEnum.SENIOR_AUDITOR.value),
+        ("vikram.rao@gov.in", RoleEnum.ADMINISTRATOR.value),
+    ]:
+        res = client.post("/api/v1/auth/login", json={"email": email, "password": "Auditor@2026"})
+        assert res.status_code == 200, email
+        assert res.json()["user"]["role"] == role
+
+
+def test_sso_callback_does_not_issue_tokens():
+    res = client.post("/api/v1/auth/sso/callback", json={"code": "anything", "state": "anything"})
+    assert res.status_code == 501
+    assert "access_token" not in res.text
+
+
+def test_forged_token_with_wrong_audience_is_rejected():
+    import jwt as pyjwt
+
+    from backend.core.config import settings
+
+    forged = pyjwt.encode(
+        {
+            "sub": str(uuid4()),
+            "role": "administrator",
+            "aud": "someone-else",
+            "iss": settings.APP_TOKEN_ISSUER,
+            "exp": int(time.time()) + 600,
+        },
+        settings.JWT_SECRET_KEY,
+        algorithm="HS256",
+    )
+    res = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {forged}"})
+    assert res.status_code == 401
+
+
+def test_production_settings_validation_flags_unsafe_defaults():
+    from backend.core.config import INSECURE_DEV_JWT_SECRET, Settings, validate_runtime_settings
+
+    unsafe = Settings(JWT_SECRET_KEY=INSECURE_DEV_JWT_SECRET, CORS_ORIGINS=["*"], SEED_DEMO_USERS=True)
+    assert len(validate_runtime_settings(unsafe)) == 3
+
+    safe = Settings(JWT_SECRET_KEY="x" * 48, CORS_ORIGINS=["https://audit.example.gov.in"], SEED_DEMO_USERS=False)
+    assert validate_runtime_settings(safe) == []
+
+
 def test_auth_me_endpoint(auditor_token):
     # Unauthenticated -> 401
     res_unauth = client.get("/api/v1/auth/me")

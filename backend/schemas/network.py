@@ -32,7 +32,8 @@ class NetworkGraphSummary(BaseModel):
 
 class NetworkGraphResponse(BaseModel):
     status: str = Field(default="ready", description="Status code: ready, awaiting_multi_bidder_data, or empty")
-    message: str = Field(..., description="Human-readable status summary")
+    mode: str = Field(default="co_bid", description="Graph type: co_bid (shared tenders) or co_award (shared projects)")
+    message: str = Field(default="", description="Human-readable status summary")
     summary: NetworkGraphSummary = Field(default_factory=NetworkGraphSummary)
     nodes: List[NetworkNode] = Field(default_factory=list)
     edges: List[NetworkEdge] = Field(default_factory=list)

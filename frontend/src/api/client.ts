@@ -4,6 +4,7 @@
  */
 
 import {
+  NetworkGraphParams,
   TenderListItem,
   TenderDetail,
   PaginatedResponse,
@@ -26,9 +27,15 @@ import {
   TokenResponse,
   AuditLogItem,
   NetworkGraphResponse,
+  VendorListItem,
+  VendorDetail,
+  VendorsFilterParams,
 } from './types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
+
+/** Window event dispatched when the backend rejects the stored token. AuthContext listens for it. */
+export const AUTH_EXPIRED_EVENT = 'gov-auditor:auth-expired';
 
 export class ApiError extends Error {
   code: string;
@@ -76,6 +83,10 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   }
 
   if (!response.ok) {
+    // A rejected token on any call other than login means the session is over.
+    if (response.status === 401 && !endpoint.startsWith('/api/v1/auth/login') && !endpoint.startsWith('/api/v1/auth/sso') && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+    }
     const errorPayload = data?.error;
     const message = errorPayload?.message || data?.detail || `Request failed with status ${response.status}`;
     const code = errorPayload?.code || `HTTP_${response.status}`;
@@ -116,6 +127,13 @@ export const apiClient = {
 
   getBuyer: (id: string) =>
     request<BuyerDetail>(`/api/v1/buyers/${encodeURIComponent(id)}`),
+
+  // Vendors
+  getVendors: (params: VendorsFilterParams = {}) =>
+    request<PaginatedResponse<VendorListItem>>(`/api/v1/vendors${buildQuery(params)}`),
+
+  getVendor: (id: string) =>
+    request<VendorDetail>(`/api/v1/vendors/${encodeURIComponent(id)}`),
 
   // System Stats Overview
   getStatsOverview: () =>
@@ -188,10 +206,20 @@ export const apiClient = {
     }),
 
   // Authentication & Session
-  login: (email: string, password: string = 'Auditor@2026', requested_role?: string) =>
+  login: (email: string, password: string, requested_role?: string) =>
     request<TokenResponse>('/api/v1/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password, requested_role }),
+    }),
+
+  getSsoConfig: () => request<{ enabled: boolean; provider_name: string }>('/api/v1/auth/sso/config'),
+
+  ssoAuthorize: () => request<{ authorization_url: string; state: string }>('/api/v1/auth/sso/authorize'),
+
+  ssoCallback: (code: string, state: string) =>
+    request<TokenResponse>('/api/v1/auth/sso/callback', {
+      method: 'POST',
+      body: JSON.stringify({ code, state }),
     }),
 
   getMe: () =>
@@ -204,8 +232,18 @@ export const apiClient = {
   getAuditLogs: (params: { page?: number; page_size?: number; user_id?: string; action?: string; entity_type?: string; entity_id?: string } = {}) =>
     request<PaginatedResponse<AuditLogItem>>(`/api/v1/audit-log${buildQuery(params)}`),
 
+  // Auditor Dispositions & Feedback Labels
+  recordDisposition: (data: { tender_id: string; disposition: string; reason: string; notes?: string }) =>
+    request<any>('/api/v1/labels', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  getLabels: (params: { page?: number; page_size?: number; tender_id?: string; disposition?: string } = {}) =>
+    request<PaginatedResponse<any>>(`/api/v1/labels${buildQuery(params)}`),
+
   // Co-Bidding & Syndicates Network
-  getNetworkGraph: (params: { min_weight?: number } = {}) =>
+  getNetworkGraph: (params: NetworkGraphParams = {}) =>
     request<NetworkGraphResponse>(`/api/v1/network${buildQuery(params)}`),
 };
 

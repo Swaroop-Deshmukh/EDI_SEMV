@@ -1,0 +1,99 @@
+{
+  "metrics": {
+    "GET /api/v1/stats/overview": {
+      "requests": 30,
+      "errors": 0,
+      "rps": 17.09,
+      "p50_ms": 58.06,
+      "p95_ms": 61.62,
+      "p99_ms": 66.52,
+      "mean_ms": 58.51,
+      "min_ms": 54.07,
+      "max_ms": 68.46
+    },
+    "GET /api/v1/tenders (page 1)": {
+      "requests": 30,
+      "errors": 0,
+      "rps": 11.64,
+      "p50_ms": 85.37,
+      "p95_ms": 136.63,
+      "p99_ms": 179.71,
+      "mean_ms": 85.9,
+      "min_ms": 66.12,
+      "max_ms": 183.98
+    },
+    "GET /api/v1/tenders (filtered High)": {
+      "requests": 30,
+      "errors": 0,
+      "rps": 79.72,
+      "p50_ms": 12.6,
+      "p95_ms": 15.83,
+      "p99_ms": 17.25,
+      "mean_ms": 12.54,
+      "min_ms": 9.03,
+      "max_ms": 17.55
+    },
+    "GET /api/v1/tenders/{id}": {
+      "requests": 30,
+      "errors": 0,
+      "rps": 89.02,
+      "p50_ms": 11.28,
+      "p95_ms": 13.79,
+      "p99_ms": 15.58,
+      "mean_ms": 11.23,
+      "min_ms": 9.03,
+      "max_ms": 16.04
+    },
+    "GET /api/v1/buyers": {
+      "requests": 30,
+      "errors": 0,
+      "rps": 9.25,
+      "p50_ms": 108.81,
+      "p95_ms": 120.05,
+      "p99_ms": 120.25,
+      "mean_ms": 108.1,
+      "min_ms": 95.54,
+      "max_ms": 120.26
+    },
+    "GET /api/v1/network": {
+      "requests": 30,
+      "errors": 0,
+      "rps": 95.62,
+      "p50_ms": 10.47,
+      "p95_ms": 11.91,
+      "p99_ms": 12.1,
+      "mean_ms": 10.46,
+      "min_ms": 8.75,
+      "max_ms": 12.16
+    },
+    "GET /api/v1/labels/stats": {
+      "requests": 30,
+      "errors": 0,
+      "rps": 111.16,
+      "p50_ms": 9.0,
+      "p95_ms": 10.13,
+      "p99_ms": 10.77,
+      "mean_ms": 8.99,
+      "min_ms": 7.02,
+      "max_ms": 11.02
+    },
+    "GET /api/v1/labels/export": {
+      "requests": 30,
+      "errors": 0,
+      "rps": 103.68,
+      "p50_ms": 9.69,
+      "p95_ms": 10.73,
+      "p99_ms": 11.42,
+      "mean_ms": 9.64,
+      "min_ms": 7.58,
+      "max_ms": 11.62
+    }
+  },
+  "explain_plans": {
+    "Query 1: Tenders List with Join and Paging (34,232 rows)": "Limit  (cost=4237.29..4256.29 rows=20 width=185) (actual time=26.373..29.226 rows=20.00 loops=1)\n  Buffers: shared hit=1706, temp read=494 written=703\n  ->  Nested Loop Left Join  (cost=4237.29..36754.11 rows=34232 width=185) (actual time=26.372..29.223 rows=20.00 loops=1)\n        Buffers: shared hit=1706, temp read=494 written=703\n        ->  Nested Loop Left Join  (cost=4237.00..9005.45 rows=34232 width=175) (actual time=26.355..29.097 rows=20.00 loops=1)\n              Buffers: shared hit=1646, temp read=494 written=703\n              ->  Gather Merge  (cost=4236.85..8138.29 rows=34232 width=154) (actual time=26.327..29.057 rows=20.00 loops=1)\n                    Workers Planned: 1\n                    Workers Launched: 1\n                    Buffers: shared hit=1634, temp read=494 written=703\n                    ->  Sort  (cost=3236.84..3287.18 rows=20136 width=154) (actual time=12.030..12.033 rows=10.00 loops=2)\n                          Sort Key: t.date_published DESC NULLS LAST\n                          Sort Method: external merge  Disk: 5616kB\n                          Buffers: shared hit=1634, temp read=494 written=703\n                          Worker 0:  Sort Method: quicksort  Memory: 25kB\n                          ->  Parallel Seq Scan on tenders t  (cost=0.00..1797.36 rows=20136 width=154) (actual time=0.004..3.705 rows=17116.00 loops=2)\n                                Buffers: shared hit=1596\n              ->  Memoize  (cost=0.15..0.17 rows=1 width=53) (actual time=0.002..0.002 rows=1.00 loops=20)\n                    Cache Key: t.buyer_id\n                    Cache Mode: logical\n                    Hits: 14  Misses: 6  Evictions: 0  Overflows: 0  Memory Usage: 1kB\n                    Buffers: shared hit=12\n                    ->  Index Scan using buyers_pkey on buyers b  (cost=0.14..0.16 rows=1 width=53) (actual time=0.003..0.003 rows=1.00 loops=6)\n                          Index Cond: (buyer_id = t.buyer_id)\n                          Index Searches: 6\n                          Buffers: shared hit=12\n        ->  Index Scan using idx_tender_scores_tender_id on tender_scores s  (cost=0.29..0.80 rows=1 width=26) (actual time=0.006..0.006 rows=1.00 loops=20)\n              Index Cond: (tender_id = t.tender_id)\n              Index Searches: 20\n              Buffers: shared hit=60\nPlanning:\n  Buffers: shared hit=673\nPlanning Time: 10.497 ms\nExecution Time: 40.926 ms",
+    "Query 2: High Risk Works Filter with Score Band": "Limit  (cost=1058.18..1058.23 rows=20 width=109) (actual time=0.797..0.800 rows=20.00 loops=1)\n  Buffers: shared hit=470\n  ->  Sort  (cost=1058.18..1058.43 rows=97 width=109) (actual time=0.797..0.798 rows=20.00 loops=1)\n        Sort Key: s.risk_score DESC\n        Sort Method: top-N heapsort  Memory: 31kB\n        Buffers: shared hit=470\n        ->  Nested Loop  (cost=0.58..1055.60 rows=97 width=109) (actual time=0.024..0.749 rows=100.00 loops=1)\n              Buffers: shared hit=467\n              ->  Index Scan using idx_tender_scores_risk_band on tender_scores s  (cost=0.29..227.64 rows=116 width=26) (actual time=0.014..0.315 rows=117.00 loops=1)\n                    Index Cond: (risk_band = 'High'::risk_band_enum)\n                    Index Searches: 1\n                    Buffers: shared hit=116\n              ->  Index Scan using tenders_pkey on tenders t  (cost=0.29..7.14 rows=1 width=99) (actual time=0.004..0.004 rows=0.85 loops=117)\n                    Index Cond: (tender_id = s.tender_id)\n                    Filter: (category = 'Works'::procurement_category_enum)\n                    Rows Removed by Filter: 0\n                    Index Searches: 117\n                    Buffers: shared hit=351\nPlanning:\n  Buffers: shared hit=22\nPlanning Time: 0.252 ms\nExecution Time: 0.832 ms",
+    "Query 3: Single Tender Score Drivers Detail": "Bitmap Heap Scan on score_drivers sd  (cost=4.50..16.18 rows=3 width=67) (actual time=0.071..0.072 rows=3.00 loops=1)\n  Recheck Cond: (tender_id = (InitPlan 1).col1)\n  Heap Blocks: exact=1\n  Buffers: shared hit=6\n  InitPlan 1\n    ->  Limit  (cost=0.00..0.06 rows=1 width=16) (actual time=0.017..0.017 rows=1.00 loops=1)\n          Buffers: shared hit=2\n          ->  Seq Scan on tenders  (cost=0.00..1938.32 rows=34232 width=16) (actual time=0.016..0.016 rows=1.00 loops=1)\n                Buffers: shared hit=2\n  ->  Bitmap Index Scan on idx_score_drivers_tender_id  (cost=0.00..4.44 rows=3 width=0) (actual time=0.055..0.055 rows=3.00 loops=1)\n        Index Cond: (tender_id = (InitPlan 1).col1)\n        Index Searches: 1\n        Buffers: shared hit=5\nPlanning:\n  Buffers: shared hit=71\nPlanning Time: 5.137 ms\nExecution Time: 0.106 ms",
+    "Query 4: Stats Risk Band Distribution Aggregation": "HashAggregate  (cost=4654.06..4654.12 rows=4 width=44) (actual time=15.070..15.072 rows=4.00 loops=1)\n  Group Key: risk_band\n  Batches: 1  Memory Usage: 32kB\n  Buffers: shared hit=4055\n  ->  Seq Scan on tender_scores  (cost=0.00..4397.32 rows=34232 width=10) (actual time=0.008..5.950 rows=34232.00 loops=1)\n        Buffers: shared hit=4055\nPlanning:\n  Buffers: shared hit=27\nPlanning Time: 0.132 ms\nExecution Time: 15.102 ms",
+    "Query 5: Full-Text Search on Title & Description": "Limit  (cost=22.46..85.26 rows=20 width=95) (actual time=1.000..1.016 rows=20.00 loops=1)\n  Buffers: shared hit=21 read=6\n  ->  Bitmap Heap Scan on tenders  (cost=22.46..578.29 rows=177 width=95) (actual time=0.999..1.014 rows=20.00 loops=1)\n        Recheck Cond: (to_tsvector('english'::regconfig, ((COALESCE(title, ''::text) || ' '::text) || COALESCE(description, ''::text))) @@ '''bridg'' & ''construct'''::tsquery)\n        Heap Blocks: exact=17\n        Buffers: shared hit=21 read=6\n        ->  Bitmap Index Scan on idx_tenders_fts  (cost=0.00..22.41 rows=177 width=0) (actual time=0.973..0.973 rows=235.00 loops=1)\n              Index Cond: (to_tsvector('english'::regconfig, ((COALESCE(title, ''::text) || ' '::text) || COALESCE(description, ''::text))) @@ '''bridg'' & ''construct'''::tsquery)\n              Index Searches: 1\n              Buffers: shared hit=3 read=6\nPlanning:\n  Buffers: shared hit=21 read=15\nPlanning Time: 11.119 ms\nExecution Time: 1.041 ms"
+  }
+}

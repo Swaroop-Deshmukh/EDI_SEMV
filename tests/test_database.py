@@ -11,6 +11,7 @@ from pathlib import Path
 
 import psycopg2
 import pytest
+from dotenv import load_dotenv
 from psycopg2 import errors
 
 from src.db.load_postgres import (
@@ -19,9 +20,11 @@ from src.db.load_postgres import (
     reconcile_row_counts,
 )
 
+load_dotenv()
+
 # Test database URL resolution
 TEST_DB_URL = os.getenv(
-    "TEST_DATABASE_URL", os.getenv("DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:5433/procurement_test_db")
+    "TEST_DATABASE_URL", os.getenv("DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:5432/procurement_test_db")
 )
 
 

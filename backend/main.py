@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.core.config import settings
+from backend.core.config import settings, validate_runtime_settings
 from backend.core.errors import (
     AppException,
     app_exception_handler,
@@ -19,7 +19,7 @@ from backend.core.errors import (
 )
 from backend.core.logging import get_logger, setup_logging
 from backend.core.middleware import (
-    InMemoryRateLimitMiddleware,
+    RateLimitMiddleware,
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
@@ -36,6 +36,23 @@ async def lifespan(app: FastAPI):
     logger.info(
         "Starting up %s v%s in %s environment...", settings.APP_NAME, settings.APP_VERSION, settings.ENVIRONMENT
     )
+    # Refuse to boot an unsafe production configuration; warn elsewhere.
+    problems = validate_runtime_settings(settings)
+    if problems and settings.is_production:
+        raise RuntimeError("Unsafe production configuration: " + " ".join(problems))
+    for problem in problems:
+        logger.warning("Configuration warning (development only): %s", problem)
+
+    if settings.SEED_DEMO_USERS and not settings.is_production:
+        try:
+            from backend.db.session import SessionLocal
+            from backend.services.user_service import ensure_demo_users
+
+            with SessionLocal() as db:
+                ensure_demo_users(db)
+        except Exception as exc:
+            logger.warning("Demo users could not be seeded: %s", exc)
+
     # Preload model in background or cache
     try:
         from backend.services.scoring_service import get_loaded_model
@@ -92,7 +109,7 @@ def create_app() -> FastAPI:
     app.add_middleware(SecurityHeadersMiddleware)
     # Rate Limiting
     app.add_middleware(
-        InMemoryRateLimitMiddleware,
+        RateLimitMiddleware,
         requests_per_minute=settings.RATE_LIMIT_PER_MINUTE,
         enabled=settings.RATE_LIMIT_ENABLED,
     )
@@ -118,6 +135,30 @@ def create_app() -> FastAPI:
     @app.get("/metrics", include_in_schema=False)
     def root_metrics():
         return Response(content=get_prometheus_metrics(), media_type=CONTENT_TYPE_LATEST)
+
+    # Root alias for labels export
+    from typing import Optional
+
+    from fastapi import Depends, Query
+    from sqlalchemy.orm import Session
+
+    from backend.core.auth import require_role
+    from backend.core.rbac import CurrentUser, RoleEnum
+    from backend.db.session import get_db
+    from backend.routers.v1.labels import export_dispositions
+
+    @app.get(
+        "/labels/export", tags=["Auditor Labels & Dispositions"], summary="Export auditor dispositions (root shortcut)"
+    )
+    def root_export_labels(
+        disposition: Optional[str] = Query(default=None),
+        format: str = Query(default="json"),
+        current_user: CurrentUser = Depends(
+            require_role(RoleEnum.AUDITOR, RoleEnum.SENIOR_AUDITOR, RoleEnum.ADMINISTRATOR)
+        ),
+        db: Session = Depends(get_db),
+    ):
+        return export_dispositions(disposition=disposition, format=format, current_user=current_user, db=db)
 
     # API v1 routes
     app.include_router(api_v1_router, prefix=settings.API_V1_PREFIX)

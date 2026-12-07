@@ -16,10 +16,11 @@ from collections import defaultdict
 from itertools import combinations
 from typing import Dict, List, Set, Tuple
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.core.logging import get_logger
-from backend.db.models import Bid, Vendor
+from backend.db.models import Award, Bid, Vendor
 from backend.schemas.network import (
     NetworkEdge,
     NetworkGraphResponse,
@@ -30,7 +31,7 @@ from backend.schemas.network import (
 logger = get_logger("network_service")
 
 
-def get_network_graph(db: Session, min_edge_weight: int = 1) -> NetworkGraphResponse:
+def _co_bid_graph(db: Session, min_edge_weight: int = 1) -> NetworkGraphResponse:
     """Extract vendor co-bidding network graph from the database.
 
     Args:
@@ -147,3 +148,165 @@ def get_network_graph(db: Session, min_edge_weight: int = 1) -> NetworkGraphResp
         nodes=nodes,
         edges=edges,
     )
+
+
+def _count_components(node_ids: List[str], edges: List[NetworkEdge]) -> int:
+    parent = {n: n for n in node_ids}
+
+    def find(x: str) -> str:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for e in edges:
+        a, b = find(e.source), find(e.target)
+        if a != b:
+            parent[a] = b
+    return len({find(n) for n in node_ids})
+
+
+# World Bank award records name anonymised individual hires with a placeholder instead of
+# a supplier. Such a "vendor" aggregates unrelated people, so it is no concentration signal.
+PLACEHOLDER_VENDOR_NAMES = frozenset(
+    {"INDIVIDUAL CONSULTANT", "INDIVIDUAL", "VARIOUS", "UNKNOWN", "N/A", "NA", "NOT APPLICABLE"}
+)
+
+
+def _co_award_graph(
+    db: Session,
+    min_projects: int = 3,
+    max_vendors: int = 60,
+    assam_only: bool = False,
+) -> NetworkGraphResponse:
+    """Bipartite vendor-project graph of repeat winners across World Bank projects.
+
+    A vendor appears when it won contracts in at least `min_projects` distinct projects.
+    Edges link it to each project, weighted by award count. Repeat winners across many
+    projects are a concentration signal worth reviewing; they are not evidence of wrongdoing.
+    """
+    project_id = Award.raw_data["project_id"].astext
+    project_name = Award.raw_data["project_name"].astext
+
+    query = db.query(
+        Award.vendor_id,
+        project_id.label("pid"),
+        func.max(project_name).label("pname"),
+        func.count(Award.award_id).label("n"),
+        func.coalesce(func.sum(Award.award_amount_inr), 0).label("inr"),
+    ).filter(project_id.isnot(None))
+    if assam_only:
+        query = query.filter(project_name.ilike("%assam%"))
+    placeholders = db.query(Vendor.vendor_id).filter(func.upper(Vendor.normalized_name).in_(PLACEHOLDER_VENDOR_NAMES))
+    query = query.filter(Award.vendor_id.notin_(placeholders.scalar_subquery()))
+    rows = query.group_by(Award.vendor_id, project_id).all()
+
+    if not rows:
+        return NetworkGraphResponse(
+            status="empty",
+            mode="co_award",
+            message="No contract awards with project identifiers are loaded.",
+        )
+
+    by_vendor: Dict[str, List] = defaultdict(list)
+    for r in rows:
+        by_vendor[str(r.vendor_id)].append(r)
+
+    repeat = {v: rs for v, rs in by_vendor.items() if len(rs) >= min_projects}
+    ranked = sorted(repeat.items(), key=lambda kv: (len(kv[1]), sum(float(r.inr) for r in kv[1])), reverse=True)
+    chosen = dict(ranked[:max_vendors])
+
+    if not chosen:
+        return NetworkGraphResponse(
+            status="empty",
+            mode="co_award",
+            message=f"No vendor won contracts in {min_projects} or more projects with the current filters.",
+        )
+
+    vendors = {str(v.vendor_id): v for v in db.query(Vendor).filter(Vendor.vendor_id.in_(list(chosen))).all()}
+
+    nodes: List[NetworkNode] = []
+    edges: List[NetworkEdge] = []
+    projects: Dict[str, Dict] = {}
+    for vid, rs in chosen.items():
+        v = vendors.get(vid)
+        total_inr = sum(float(r.inr) for r in rs)
+        nodes.append(
+            NetworkNode(
+                id=vid,
+                label=v.normalized_name if v else vid[:8],
+                type="vendor",
+                degree=len(rs),
+                attributes={
+                    "projects": len(rs),
+                    "awards": sum(int(r.n) for r in rs),
+                    "total_value_inr": round(total_inr, 2),
+                    "country": v.country if v else None,
+                },
+            )
+        )
+        for r in rs:
+            pid = f"project:{r.pid}"
+            proj = projects.setdefault(pid, {"name": r.pname, "vendors": 0, "inr": 0.0, "code": r.pid})
+            proj["vendors"] += 1
+            proj["inr"] += float(r.inr)
+            edges.append(
+                NetworkEdge(
+                    id=f"{vid[:8]}-{r.pid}",
+                    source=vid,
+                    target=pid,
+                    weight=int(r.n),
+                    type="awarded_in",
+                    details={"awards": int(r.n), "value_inr": round(float(r.inr), 2)},
+                )
+            )
+
+    for pid, p in projects.items():
+        nodes.append(
+            NetworkNode(
+                id=pid,
+                label=p["name"] or p["code"],
+                type="project",
+                degree=p["vendors"],
+                attributes={"project_code": p["code"], "repeat_winners": p["vendors"], "value_inr": round(p["inr"], 2)},
+            )
+        )
+
+    n_v, n_p = len(chosen), len(projects)
+    density = round(len(edges) / (n_v * n_p), 4) if n_v and n_p else 0.0
+    scope = "Assam projects" if assam_only else "all World Bank India projects"
+    return NetworkGraphResponse(
+        status="ready",
+        mode="co_award",
+        message=(
+            f"{n_v} vendors that won contracts in {min_projects}+ projects ({scope}), "
+            f"linked to the {n_p} projects they won in. Out of {len(repeat)} qualifying vendors, "
+            f"the {n_v} with the most projects are shown."
+        ),
+        summary=NetworkGraphSummary(
+            total_nodes=len(nodes),
+            total_edges=len(edges),
+            density=density,
+            connected_components=_count_components([n.id for n in nodes], edges),
+        ),
+        nodes=nodes,
+        edges=edges,
+    )
+
+
+def get_network_graph(
+    db: Session,
+    mode: str = "auto",
+    min_edge_weight: int = 1,
+    min_projects: int = 3,
+    max_vendors: int = 60,
+    assam_only: bool = False,
+) -> NetworkGraphResponse:
+    """co_bid: vendors bidding on the same tenders (needs bid rosters).
+    co_award: repeat winners across World Bank projects.
+    auto: co_bid when bid rosters exist, otherwise co_award."""
+    if mode == "co_bid":
+        return _co_bid_graph(db, min_edge_weight)
+    if mode == "auto" and db.query(Bid.bid_id).limit(1).first() is not None:
+        return _co_bid_graph(db, min_edge_weight)
+    return _co_award_graph(db, min_projects=min_projects, max_vendors=max_vendors, assam_only=assam_only)

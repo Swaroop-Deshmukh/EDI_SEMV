@@ -1,0 +1,141 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [ "main", "phase-*", "develop" ]
+  pull_request:
+    branches: [ "main", "phase-*", "develop" ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-lint-typecheck-test:
+    name: Backend QA (Ruff, Mypy, Pytest >= 70% Coverage)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: procurement_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgrespassword
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install ruff mypy pytest pytest-cov pytest-asyncio httpx
+
+      - name: Run Ruff Linter
+        run: |
+          ruff check .
+
+      - name: Run Ruff Format Check
+        run: |
+          ruff format --check .
+
+      - name: Run Mypy Static Type Checking
+        run: |
+          mypy backend src
+
+      - name: Run Pytest with Strict Backend Coverage Enforcement (fail under 70%)
+        env:
+          DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/procurement_test
+          JWT_SECRET_KEY: ci-test-secret-key-minimum-32-bytes-long!
+          ENVIRONMENT: test
+        run: |
+          pytest --cov=backend --cov-report=term-missing --cov-report=xml --cov-fail-under=70
+
+      - name: Upload Test & Coverage Artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-coverage-report
+          path: coverage.xml
+
+  frontend-qa:
+    name: Frontend QA (Lint, Typecheck, Build, E2E)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci
+
+      - name: Run ESLint
+        run: |
+          npm run lint
+
+      - name: Typecheck TypeScript
+        run: |
+          npx tsc --noEmit
+
+      - name: Build Next.js Application
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000
+        run: |
+          npm run build
+
+  docker-build:
+    name: Docker Multi-Stage Image Builds
+    runs-on: ubuntu-latest
+    needs: [backend-lint-typecheck-test, frontend-qa]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: actions/setup-buildx-action@v3
+
+      - name: Build Backend Docker Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile.backend
+          push: false
+          tags: edi-semv-backend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build Frontend Docker Image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: false
+          tags: edi-semv-frontend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

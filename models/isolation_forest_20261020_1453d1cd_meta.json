@@ -1,0 +1,40 @@
+{
+  "model_filename": "isolation_forest_20261020_1453d1cd.joblib",
+  "canonical_filename": "isolation_forest.joblib",
+  "training_timestamp": "2026-10-20T13:29:52.143448",
+  "config_hash": "1453d1cdb87cc82b35d1c8ff3147751729f765b2d40bd457a3398d67ae96af88",
+  "model_type": "IsolationForest",
+  "model_parameters": {
+    "contamination": 0.05,
+    "n_estimators": 200,
+    "max_samples": "auto",
+    "random_state": 42
+  },
+  "training_rows": 34232,
+  "feature_count": 18,
+  "feature_names": [
+    "log_estimated_value",
+    "submission_window_days_imputed",
+    "date_inversion_flag",
+    "duration_days_clean",
+    "buyer_value_zscore",
+    "category_value_zscore",
+    "num_tenderers_clean",
+    "bidder_intensity_ratio",
+    "method_risk_weight",
+    "benford_anomaly_score",
+    "splitting_risk_score",
+    "is_single_bidder",
+    "is_rushed_submission",
+    "is_extremely_short_submission",
+    "high_value_single_bidder",
+    "is_published_weekend",
+    "near_threshold_flag",
+    "buyer_same_cat_recent_count"
+  ],
+  "score_distribution": {
+    "min_raw_score": -0.1978080386448361,
+    "max_raw_score": 0.159021169055531,
+    "mean_anomaly_score": 0.2379
+  }
+}

@@ -1,0 +1,32 @@
+# Pre-commit configuration for AI Public Procurement Auditor
+# Enforces Ruff linting & formatting, file checks, and secret scanning
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^(data/|outputs/|backups/)
+      - id: end-of-file-fixer
+        exclude: ^(data/|outputs/|backups/)
+      - id: check-yaml
+        args: ['--unsafe']
+        exclude: ^(frontend/|helm/)
+      - id: check-added-large-files
+        args: ['--maxkb=25000']
+      - id: check-case-conflict
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.4.4
+    hooks:
+      - id: ruff
+        args: [--fix]
+        exclude: ^(alembic/|frontend/|data/|outputs/)
+      - id: ruff-format
+        exclude: ^(alembic/|frontend/|data/|outputs/)
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.2
+    hooks:
+      - id: gitleaks
+        name: Secret Detection (Gitleaks)
+        description: Detect hardcoded API tokens, keys, and credentials

@@ -68,12 +68,15 @@ credentials.json
 *.dump
 *.pgdump
 pgdata/
+backups/*.sql.gz
+backups/*.sql
 
 # ----- Data files (large raw CSVs — never commit raw source data) -----
 data/raw/**/*.csv
 data/raw/**/*.jsonl
 data/raw/**/*.json
 # data/processed/*.csv  ← intentionally NOT ignored; processed CSVs are tracked
+data/processed/features.csv
 
 # ----- OS -----
 .DS_Store

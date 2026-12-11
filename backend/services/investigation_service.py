@@ -96,6 +96,8 @@ def get_investigations(
     query = db.query(Investigation).options(
         joinedload(Investigation.notes),
         joinedload(Investigation.evidence),
+        joinedload(Investigation.tender).joinedload(Tender.buyer),
+        joinedload(Investigation.tender).joinedload(Tender.score),
     )
 
     if status:
@@ -124,6 +126,16 @@ def get_investigations(
             finding_summary=inv.finding_summary,
             created_at=inv.created_at,
             updated_at=inv.updated_at,
+            tender_ocid=inv.tender.ocid if inv.tender else None,
+            tender_title=inv.tender.title if inv.tender else None,
+            buyer_name=inv.tender.buyer.buyer_name if inv.tender and inv.tender.buyer else None,
+            estimated_value=float(inv.tender.estimated_value)
+            if inv.tender and inv.tender.estimated_value is not None
+            else None,
+            risk_score=float(inv.tender.score.risk_score)
+            if inv.tender and inv.tender.score and inv.tender.score.risk_score is not None
+            else None,
+            risk_band=inv.tender.score.risk_band if inv.tender and inv.tender.score else None,
             notes=[InvestigationNoteResponse.model_validate(n) for n in inv.notes],
             evidence=[EvidenceResponse.model_validate(e) for e in inv.evidence],
         )
@@ -140,6 +152,8 @@ def get_investigation_by_id(db: Session, investigation_id: UUID) -> Investigatio
         .options(
             joinedload(Investigation.notes),
             joinedload(Investigation.evidence),
+            joinedload(Investigation.tender).joinedload(Tender.buyer),
+            joinedload(Investigation.tender).joinedload(Tender.score),
         )
         .filter(Investigation.investigation_id == investigation_id)
         .first()
@@ -160,6 +174,16 @@ def get_investigation_by_id(db: Session, investigation_id: UUID) -> Investigatio
         finding_summary=inv.finding_summary,
         created_at=inv.created_at,
         updated_at=inv.updated_at,
+        tender_ocid=inv.tender.ocid if inv.tender else None,
+        tender_title=inv.tender.title if inv.tender else None,
+        buyer_name=inv.tender.buyer.buyer_name if inv.tender and inv.tender.buyer else None,
+        estimated_value=float(inv.tender.estimated_value)
+        if inv.tender and inv.tender.estimated_value is not None
+        else None,
+        risk_score=float(inv.tender.score.risk_score)
+        if inv.tender and inv.tender.score and inv.tender.score.risk_score is not None
+        else None,
+        risk_band=inv.tender.score.risk_band if inv.tender and inv.tender.score else None,
         notes=[InvestigationNoteResponse.model_validate(n) for n in inv.notes],
         evidence=[EvidenceResponse.model_validate(e) for e in inv.evidence],
     )

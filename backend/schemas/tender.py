@@ -74,6 +74,14 @@ class TenderListItem(BaseModel):
     red_flags: Optional[str] = None
 
 
+class RiskCheckItem(BaseModel):
+    key: str
+    name: str
+    status: str = Field(..., pattern="^(Flagged|No Flag|Insufficient Data)$")
+    evidence: str
+    metric: Optional[str] = None
+
+
 class TenderDetail(TenderListItem):
     description: Optional[str] = None
     contract_type: Optional[str] = "Other"
@@ -94,5 +102,6 @@ class TenderDetail(TenderListItem):
     drivers: List[ScoreDriverSchema] = []
     items: List[ItemSchema] = []
     milestones: List[MilestoneSchema] = []
+    risk_checks: List[RiskCheckItem] = []
     peer_percentile: Optional[float] = None
     active_case_id: Optional[UUID] = None

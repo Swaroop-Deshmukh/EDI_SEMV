@@ -515,6 +515,11 @@ def main():
     parser.add_argument("--database-url", type=str, default=None, help="PostgreSQL connection URL.")
     parser.add_argument("--batch-size", type=int, default=5000, help="Batch size for upsert queries.")
     parser.add_argument("--model-version", type=str, default="1.0.0", help="Model version tag for tender_scores.")
+    parser.add_argument(
+        "--skip-awards",
+        action="store_true",
+        help="Skip ingesting World Bank vendors and contract awards.",
+    )
     args = parser.parse_args()
 
     try:
@@ -523,6 +528,11 @@ def main():
             batch_size=args.batch_size,
             model_version=args.model_version,
         )
+        if not args.skip_awards:
+            from src.db.load_awards_and_vendors import load_worldbank_awards_and_vendors
+
+            awards_summary = load_worldbank_awards_and_vendors()
+            logger.info("Vendors & awards ingestion summary: %s", awards_summary)
         sys.exit(0)
     except Exception as exc:
         logger.error("Failed to load PostgreSQL database: %s", exc, exc_info=True)

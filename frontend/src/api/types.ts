@@ -20,7 +20,8 @@ export interface ScoreDriver {
 }
 
 export interface TenderScore {
-  tender_id: string;
+  tender_id?: string;
+  score_id?: string;
   risk_score: number;
   risk_band: RiskBand;
   model_version: string;
@@ -28,6 +29,12 @@ export interface TenderScore {
   ml_anomaly_score?: number | null;
   timing_score?: number | null;
   forensic_score?: number | null;
+  score_ml_component?: number | null;
+  score_competition_component?: number | null;
+  score_timing_component?: number | null;
+  score_forensic_component?: number | null;
+  red_flags?: string | null;
+  audit_explanation?: string | null;
   scored_at: string;
 }
 
@@ -68,6 +75,14 @@ export interface TenderListItem {
   red_flags?: string | null;
 }
 
+export interface RiskCheckItem {
+  key: string;
+  name: string;
+  status: 'Flagged' | 'No Flag' | 'Insufficient Data';
+  evidence: string;
+  metric?: string | null;
+}
+
 export interface TenderDetail extends TenderListItem {
   description?: string | null;
   contract_type?: string | null;
@@ -86,6 +101,7 @@ export interface TenderDetail extends TenderListItem {
   drivers?: ScoreDriver[] | null;
   items?: LineItem[] | null;
   milestones?: Milestone[] | null;
+  risk_checks?: RiskCheckItem[] | null;
   peer_percentile?: number | null;
   active_case_id?: string | null;
 }
@@ -187,8 +203,105 @@ export interface InvestigationResponse {
   finding_summary?: string | null;
   created_at: string;
   updated_at: string;
+  tender_ocid?: string | null;
+  tender_title?: string | null;
+  buyer_name?: string | null;
+  estimated_value?: number | null;
+  risk_score?: number | null;
+  risk_band?: RiskBand | null;
   notes: InvestigationNoteResponse[];
   evidence: EvidenceResponse[];
+}
+
+export interface DocumentRiskCheck {
+  name: string;
+  status: 'Flagged' | 'No Flag' | 'Insufficient Data';
+  evidence: string;
+}
+
+export interface DocumentAnalyzeResponse {
+  filename: string;
+  extraction_method: string;
+  tesseract_available: boolean;
+  blocker?: string | null;
+  extracted_text_preview: string;
+  extracted_fields: {
+    vendor_name?: string | null;
+    invoice_number?: string | null;
+    invoice_date?: string | null;
+    gstin?: string | null;
+    pan?: string | null;
+    total_amount?: number | null;
+    currency?: string | null;
+    line_items?: Array<{
+      description?: string;
+      quantity?: number | null;
+      unit_price?: number | null;
+      total?: number | null;
+    }>;
+  };
+  linked_tender?: {
+    tender_id: string;
+    ocid: string;
+    title?: string | null;
+    estimated_value?: number | null;
+  } | null;
+  risk_checks: DocumentRiskCheck[];
+}
+
+export interface ModelDiagnosticsResponse {
+  model: {
+    model_type: string;
+    canonical_filename: string;
+    training_timestamp?: string | null;
+    training_rows?: number | null;
+    model_feature_count: number;
+    engineered_feature_count: number;
+    feature_names: string[];
+    model_parameters: Record<string, any>;
+    score_distribution: Record<string, any>;
+    scoring_weights: Record<string, number>;
+  };
+  evaluation: {
+    supervised_metrics_status: string;
+    reason: string;
+    total_auditor_labels: number;
+    trainable_auditor_labels: number;
+    retrain_minimum_labels: number;
+    known_cases_csv_rows: number;
+    stability_reference: string;
+  };
+  data_coverage: {
+    tenders: number;
+    scored_tenders: number;
+    vendors: number;
+    awards: number;
+    linked_awards: number;
+    bids: number;
+    latest_pipeline_run?: {
+      run_id: string;
+      status: string;
+      trigger_type: string;
+      duration_seconds?: number | null;
+      anomalies_detected?: number | null;
+      started_at?: string | null;
+    } | null;
+  };
+  feature_contributions: Array<{
+    feature: string;
+    feature_name: string;
+    appearances: number;
+    mean_magnitude: number;
+    risk_increasing_count: number;
+  }>;
+  ocr_benchmark: {
+    evaluated_count: number;
+    mean_similarity?: number | null;
+    min_similarity?: number | null;
+    max_similarity?: number | null;
+    baseline_similarity: number;
+  };
+  implementation_audit: Record<string, any>;
 }
 
 export interface InvestigationCreate {

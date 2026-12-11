@@ -102,5 +102,13 @@ class InvestigationResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+    # Linked tender context for consistent scoring and display across pages
+    tender_ocid: Optional[str] = None
+    tender_title: Optional[str] = None
+    buyer_name: Optional[str] = None
+    estimated_value: Optional[float] = None
+    risk_score: Optional[float] = None
+    risk_band: Optional[str] = None
+
     notes: List[InvestigationNoteResponse] = []
     evidence: List[EvidenceResponse] = []

@@ -46,17 +46,17 @@ def derive_features(request: TenderScoreRequest, feature_names: List[str]) -> pd
     weekend = request.is_published_weekend or 0
 
     is_single = 1 if num_bids == 1 else 0
-    is_rushed = 1 if sub_days <= 7.0 else 0
-    is_extremely_short = 1 if sub_days <= 3.0 else 0
-    high_val_single = 1 if (is_single == 1 and est_val >= 50000000.0) else 0
+    is_rushed = 1 if sub_days < 7.0 else 0
+    is_extremely_short = 1 if sub_days < 3.0 else 0
+    high_val_single = 1 if (is_single == 1 and est_val >= 10_000_000.0) else 0
 
     method_weight_map = {
         "Open Tender": 0.1,
         "Limited": 0.5,
-        "Single": 0.9,
+        "Single": 0.8,
         "Auction": 0.2,
         "Global Tenders": 0.1,
-        "Unknown": 0.4,
+        "Unknown": 0.3,
     }
     method_weight = method_weight_map.get(request.procurement_method, 0.4)
 
@@ -124,12 +124,14 @@ def score_single_tender(request: TenderScoreRequest) -> TenderScoreResponse:
     )
     comp_comp = float(np.clip(comp_score, 0.0, 100.0))
 
+    is_abnormally_long = 1 if float(feat_df["submission_window_days_imputed"].iloc[0]) > 180.0 else 0
     timing_score = (
         feat_df["is_extremely_short_submission"].iloc[0] * r.timing.extremely_short_submission
         + (feat_df["is_rushed_submission"].iloc[0] and not feat_df["is_extremely_short_submission"].iloc[0])
         * r.timing.rushed_submission
         + feat_df["date_inversion_flag"].iloc[0] * r.timing.date_inversion
         + feat_df["is_published_weekend"].iloc[0] * r.timing.published_weekend
+        + is_abnormally_long * r.timing.abnormally_long_window
     )
     timing_comp = float(np.clip(timing_score, 0.0, 100.0))
 
@@ -171,7 +173,7 @@ def score_single_tender(request: TenderScoreRequest) -> TenderScoreResponse:
     if feat_df["high_value_single_bidder"].iloc[0] == 1:
         red_flags_list.append("HIGH_VALUE_SINGLE_BIDDER")
 
-    red_flags_str = ", ".join(red_flags_list) if red_flags_list else "NONE"
+    red_flags_str = "; ".join(red_flags_list) if red_flags_list else "NONE"
 
     # 6. SHAP Drivers
     global _EXPLAINER_CACHE

@@ -29,18 +29,86 @@ logger = logging.getLogger("load_awards_and_vendors")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
 
+def _load_india_awards_dataframe(
+    awards_csv: Path,
+    contracts_csv: Path,
+    suppliers_csv: Path,
+) -> pd.DataFrame:
+    """Load India contract awards from raw World Bank CSV or processed contracts/suppliers CSVs."""
+    if awards_csv.exists():
+        logger.info("Loading awards from raw CSV %s...", awards_csv)
+        awards_raw = pd.read_csv(awards_csv, low_memory=False)
+        return awards_raw[
+            awards_raw["Borrower Country / Economy"].fillna("").str.contains("India", case=False)
+        ].copy()
+
+    if not contracts_csv.exists() or not suppliers_csv.exists():
+        raise FileNotFoundError(
+            f"Neither raw World Bank CSV ({awards_csv}) nor processed CSVs "
+            f"({contracts_csv}, {suppliers_csv}) were found."
+        )
+
+    logger.info("Raw World Bank CSV not found; loading from %s and %s...", contracts_csv, suppliers_csv)
+    contracts_df = pd.read_csv(contracts_csv, low_memory=False)
+    suppliers_df = pd.read_csv(suppliers_csv, low_memory=False)
+
+    india_contracts = contracts_df[
+        contracts_df["borrower_country"].fillna("").str.contains("India", case=False)
+    ].copy()
+    india_contracts["supplier_id"] = india_contracts["supplier_id"].fillna("").astype(str).str.strip()
+    suppliers_df["supplier_id"] = suppliers_df["supplier_id"].fillna("").astype(str).str.strip()
+    suppliers_dedup = suppliers_df.drop_duplicates(subset=["supplier_id"])
+
+    merged = india_contracts.merge(suppliers_dedup, on="supplier_id", how="left")
+    merged = merged.rename(
+        columns={
+            "supplier_name": "Supplier",
+            "country": "Supplier Country / Economy",
+            "country_code": "Supplier Country / Economy Code",
+            "supplier_id": "Supplier ID",
+            "borrower_contract_reference_number": "Borrower Contract Reference Number",
+            "contract_description": "Contract Description",
+            "contract_signing_date": "Contract Signing Date",
+            "contract_amount_usd": "Supplier Contract Amount (USD)",
+            "project_id": "Project ID",
+            "project_name": "Project Name",
+            "wb_contract_number": "WB Contract Number",
+            "procurement_method": "Procurement Method",
+            "procurement_category": "Procurement Category",
+        }
+    )
+    return merged
+
+
 def load_worldbank_awards_and_vendors(
     awards_csv: Path = Path("data/raw/worldbank/contract_awards_in_investment_project_financing_since_fy_2020.csv"),
     tenders_csv: Path = Path("data/processed/tenders.csv"),
-    batch_size: int = 500,
+    contracts_csv: Path = Path("data/processed/contracts.csv"),
+    suppliers_csv: Path = Path("data/processed/suppliers.csv"),
+    batch_size: int = 1000,
+    db: Optional[Session] = None,
 ) -> Dict[str, int]:
     """Ingest World Bank contract awards, link against state tenders, and persist to PostgreSQL."""
-    db: Session = SessionLocal()
+    owns_session = db is None
+    if db is None:
+        db = SessionLocal()
 
     try:
-        # Run linkage pipeline to get matched tender IDs
+        india_awards = _load_india_awards_dataframe(awards_csv, contracts_csv, suppliers_csv)
+        logger.info("Processing %d India contract awards for ingestion...", len(india_awards))
+
+        # Run linkage pipeline using the loaded India awards DataFrame
         logger.info("Running linkage pipeline between tenders and World Bank awards...")
-        matched_df, stats = run_linkage_pipeline(tenders_csv=tenders_csv, awards_csv=awards_csv)
+        from src.features.tender_award_linker import TenderAwardLinker
+
+        tenders_df = pd.read_csv(tenders_csv, low_memory=False)
+        linker = TenderAwardLinker(tenders_df, india_awards)
+        matched_df = linker.link_awards()
+        unique_tenders_matched = int(matched_df["ocid"].nunique()) if not matched_df.empty else 0
+        stats = {
+            "matched_links_count": len(matched_df),
+            "unique_tenders_matched": unique_tenders_matched,
+        }
 
         logger.info(
             "Linkage stats: %d links established across %d unique tenders",
@@ -53,17 +121,6 @@ def load_worldbank_awards_and_vendors(
         for _, m in matched_df.iterrows():
             ref = str(m["award_reference"]).strip()
             match_lookup[ref] = (m["tender_id"], m["match_tier"], m["match_score"])
-
-        # Load awards file
-        logger.info("Loading awards from %s...", awards_csv)
-        awards_raw = pd.read_csv(awards_csv, low_memory=False)
-
-        # Ingest India awards (or priority Assam awards)
-        india_awards = awards_raw[
-            awards_raw["Borrower Country / Economy"].fillna("").str.contains("India", case=False)
-        ].copy()
-
-        logger.info("Processing %d India contract awards for ingestion...", len(india_awards))
 
         # Check existing vendors in DB
         existing_vendors = db.query(Vendor.normalized_name, Vendor.vendor_id).all()
@@ -82,8 +139,12 @@ def load_worldbank_awards_and_vendors(
                 continue
 
             norm_name = normalize_vendor_name(raw_supplier)
-            if norm_name in vendor_id_map:
+            if not norm_name or norm_name in vendor_id_map:
                 continue
+
+            raw_country = row.get("Supplier Country / Economy")
+            raw_code = row.get("Supplier Country / Economy Code")
+            raw_ext_id = row.get("Supplier ID")
 
             v_id = uuid4()
             v_obj = Vendor(
@@ -91,9 +152,9 @@ def load_worldbank_awards_and_vendors(
                 raw_name=raw_supplier,
                 normalized_name=norm_name,
                 match_confidence=1.0,
-                country=str(row.get("Supplier Country / Economy", "India")),
-                country_code=str(row.get("Supplier Country / Economy Code", "IN")),
-                external_supplier_id=str(row.get("Supplier ID", "")),
+                country=str(raw_country).strip() if pd.notna(raw_country) and str(raw_country).strip() else "India",
+                country_code=str(raw_code).strip()[:10] if pd.notna(raw_code) and str(raw_code).strip() else "IN",
+                external_supplier_id=str(raw_ext_id).strip() if pd.notna(raw_ext_id) and str(raw_ext_id).strip() else None,
                 source="world_bank",
             )
             new_vendors.append(v_obj)
@@ -117,25 +178,31 @@ def load_worldbank_awards_and_vendors(
         existing_award_refs = set(
             r[0] for r in db.query(Award.award_reference).filter(Award.award_reference.isnot(None)).all()
         )
+        valid_tender_ids = {str(r[0]) for r in db.query(Tender.tender_id).all()}
 
         new_awards = []
 
         for _, row in india_awards.iterrows():
             ref = str(row.get("Borrower Contract Reference Number", "")).strip()
-            if not ref or ref in existing_award_refs:
+            if not ref or ref == "nan" or ref in existing_award_refs:
                 continue
 
-            raw_supplier = str(row.get("Supplier", "")).strip()
+            raw_supplier = str(row.get("Supplier", "")).strip() if pd.notna(row.get("Supplier")) else ""
+            if not raw_supplier:
+                continue
             norm_name = normalize_vendor_name(raw_supplier)
             vendor_id = vendor_id_map.get(norm_name)
             if not vendor_id:
                 continue
 
-            # Amount conversion
+            # Amount conversion (keep None when absent instead of fabricating 0)
+            raw_amt = row.get("Supplier Contract Amount (USD)")
             try:
-                amt = float(row.get("Supplier Contract Amount (USD)", 0.0))
+                amt = float(raw_amt) if pd.notna(raw_amt) else None
             except (ValueError, TypeError):
-                amt = 0.0
+                amt = None
+            if amt is None:
+                continue
 
             # Signing date parsing
             raw_date = row.get("Contract Signing Date")
@@ -152,13 +219,21 @@ def load_worldbank_awards_and_vendors(
 
             # Check match against tender
             tender_id, match_type, match_score = match_lookup.get(ref, (None, "unmatched", 0.0))
+            if tender_id is not None and str(tender_id) not in valid_tender_ids:
+                tender_id = None
+                match_type = "unmatched"
+                match_score = 0.0
 
             award_obj = Award(
                 award_id=uuid4(),
                 tender_id=tender_id,
                 vendor_id=vendor_id,
-                award_reference=ref,
-                contract_description=str(row.get("Contract Description", ""))[:2000],
+                award_reference=ref[:255],
+                contract_description=(
+                    str(row.get("Contract Description", ""))[:2000]
+                    if pd.notna(row.get("Contract Description"))
+                    else None
+                ),
                 award_date=award_date,
                 award_amount=amt,
                 currency="USD",
@@ -167,11 +242,17 @@ def load_worldbank_awards_and_vendors(
                 match_score=match_score,
                 source="world_bank",
                 raw_data={
-                    "project_id": str(row.get("Project ID", "")),
-                    "project_name": str(row.get("Project Name", "")),
-                    "wb_contract_number": str(row.get("WB Contract Number", "")),
-                    "procurement_method": str(row.get("Procurement Method", "")),
-                    "procurement_category": str(row.get("Procurement Category", "")),
+                    "project_id": str(row.get("Project ID", "")) if pd.notna(row.get("Project ID")) else None,
+                    "project_name": str(row.get("Project Name", "")) if pd.notna(row.get("Project Name")) else None,
+                    "wb_contract_number": str(row.get("WB Contract Number", ""))
+                    if pd.notna(row.get("WB Contract Number"))
+                    else None,
+                    "procurement_method": str(row.get("Procurement Method", ""))
+                    if pd.notna(row.get("Procurement Method"))
+                    else None,
+                    "procurement_category": str(row.get("Procurement Category", ""))
+                    if pd.notna(row.get("Procurement Category"))
+                    else None,
                 },
             )
             new_awards.append(award_obj)
@@ -197,7 +278,8 @@ def load_worldbank_awards_and_vendors(
         }
 
     finally:
-        db.close()
+        if owns_session:
+            db.close()
 
 
 if __name__ == "__main__":

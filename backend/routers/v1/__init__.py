@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from backend.routers.v1.audit import router as audit_router
 from backend.routers.v1.auth import router as auth_router
 from backend.routers.v1.buyers import router as buyers_router
+from backend.routers.v1.documents import router as documents_router
 from backend.routers.v1.health import router as health_router
 from backend.routers.v1.investigations import router as investigations_router
 from backend.routers.v1.labels import router as labels_router
@@ -28,5 +29,6 @@ api_v1_router.include_router(scoring_router)
 api_v1_router.include_router(pipeline_router)
 api_v1_router.include_router(network_router)
 api_v1_router.include_router(labels_router)
+api_v1_router.include_router(documents_router)
 
 __all__ = ["api_v1_router"]

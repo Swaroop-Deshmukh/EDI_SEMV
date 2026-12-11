@@ -1,32 +1,35 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   ShieldAlert,
   FileSpreadsheet,
-  Briefcase,
   ArrowRight,
   IndianRupee,
   Gauge,
-  PlusCircle,
-  Search,
-  Radar,
-  Activity,
+  FileSearch,
+  ChevronDown,
+  ChevronRight,
+  SearchCode,
+  Network,
+  Upload,
   type LucideIcon,
 } from 'lucide-react';
-import { useStatsOverview, useTenders } from '@/api/hooks';
-import { useCases } from '@/context/CaseContext';
-import { useAuth } from '@/context/AuthContext';
-import { useTranslation } from '@/i18n/LanguageContext';
+import { useModelDiagnostics, useStatsOverview, useTenders } from '@/api/hooks';
 import { RiskBadge } from '@/components/common/RiskBadge';
-import { StatusBadge } from '@/components/common/StatusBadge';
 import { ChartFrame, ColumnChart, LineChart } from '@/components/charts/Charts';
-import { RiskLadder } from '@/components/charts/RiskLadder';
 import { formatInrCrore } from '@/utils/format';
 
 const nf = (n: number) => n.toLocaleString('en-IN');
 const compact = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n));
+
+const BAND_COLORS: Record<string, string> = {
+  Critical: '#B91C1C',
+  High: '#D97706',
+  Medium: '#EAB308',
+  Low: '#15803D',
+};
 
 function StatTile({
   label,
@@ -34,7 +37,7 @@ function StatTile({
   hint,
   icon: Icon,
   href,
-  tone = 'default',
+  accentValue = false,
   loading,
 }: {
   label: string;
@@ -42,289 +45,376 @@ function StatTile({
   hint: string;
   icon: LucideIcon;
   href: string;
-  tone?: 'default' | 'alert';
+  accentValue?: boolean;
   loading: boolean;
 }) {
-  const alert = tone === 'alert';
   return (
     <Link
       href={href}
-      className={`group panel relative overflow-hidden p-4 transition-all hover:-translate-y-0.5 hover:shadow-glow ${alert ? 'ring-1 ring-risk-high/30' : ''}`}
+      className="group rounded-lg border border-[#DCE3EC] bg-white p-4 shadow-2xs transition-colors hover:border-[#0B2D5C]/50"
     >
-      {alert && <span className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-risk-high to-transparent" aria-hidden="true" />}
-      <div className="flex items-center justify-between">
-        <span className="eyebrow">{label}</span>
-        <span className={`grid h-7 w-7 place-items-center rounded-lg ${alert ? 'bg-risk-high/15 text-risk-high' : 'bg-accent/10 text-accent'}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-slate-600">{label}</span>
+        <span className={`grid h-7 w-7 place-items-center rounded border ${accentValue ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-slate-200 bg-slate-50 text-[#0B2D5C]'}`}>
           <Icon className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
       </div>
       {loading ? (
-        <div className="skeleton mt-3 h-8 w-32" />
+        <div className="skeleton mt-3 h-7 w-28" />
       ) : (
-        <div className="mt-2 font-display text-[28px] font-semibold leading-none tracking-tight tabular-nums text-ink">{value}</div>
+        <div className={`mt-2 text-2xl font-bold tabular-nums ${accentValue ? 'text-[#B45309]' : 'text-[#0B2D5C]'}`}>
+          {value}
+        </div>
       )}
-      <div className="mt-3 flex items-center justify-between text-2xs text-ink-3">
-        <span className="truncate">{hint}</span>
-        <ArrowRight className="h-3 w-3 shrink-0 -translate-x-1 opacity-0 transition-all group-hover:translate-x-0 group-hover:text-accent group-hover:opacity-100" aria-hidden="true" />
-      </div>
+      <div className="mt-1.5 text-[11px] text-slate-500 truncate">{hint}</div>
     </Link>
   );
 }
 
-function PanelHeader({ icon: Icon, title, subtitle, href, linkLabel }: { icon: LucideIcon; title: string; subtitle: string; href: string; linkLabel: string }) {
+function RiskDonut({ rows }: { rows: Array<{ band: string; count: number; percentage: number }> }) {
+  const ordered = ['Critical', 'High', 'Medium', 'Low'].map(
+    (b) => rows.find((r) => r.band.toLowerCase() === b.toLowerCase()) || { band: b, count: 0, percentage: 0 }
+  );
+  const total = ordered.reduce((acc, r) => acc + r.count, 0);
+  const lowPct = ordered.find((r) => r.band === 'Low')?.percentage ?? 0;
+
+  const r = 44;
+  const c = 2 * Math.PI * r;
+  let offset = 0;
+
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-      <div className="flex items-center gap-3">
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent/10 text-accent">
-          <Icon className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <div>
-          <h3 className="text-sm font-semibold text-ink">{title}</h3>
-          <p className="text-2xs text-ink-3">{subtitle}</p>
+    <div className="flex flex-col sm:flex-row sm:items-center gap-6">
+      <div className="relative h-32 w-32 shrink-0 mx-auto sm:mx-0">
+        <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" role="img" aria-label="Risk band distribution donut">
+          <circle cx="60" cy="60" r={r} fill="none" stroke="#E2E8F0" strokeWidth="14" />
+          {total > 0 &&
+            ordered.map((item) => {
+              const frac = item.count / total;
+              const dash = Math.max(frac * c, item.count > 0 ? 2 : 0);
+              const seg = (
+                <circle
+                  key={item.band}
+                  cx="60"
+                  cy="60"
+                  r={r}
+                  fill="none"
+                  stroke={BAND_COLORS[item.band]}
+                  strokeWidth="14"
+                  strokeDasharray={`${dash} ${c}`}
+                  strokeDashoffset={-offset}
+                />
+              );
+              offset += dash;
+              return seg;
+            })}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="text-base font-bold text-[#0B2D5C] tabular-nums">{lowPct.toFixed(2)}%</span>
+          <span className="text-[10px] text-slate-500">Low risk</span>
         </div>
       </div>
-      <Link href={href} className="inline-flex items-center gap-1 text-2xs font-semibold text-accent hover:underline">
-        {linkLabel}
-        <ArrowRight className="h-3 w-3" aria-hidden="true" />
-      </Link>
+
+      <div className="flex-1 divide-y divide-slate-100 text-xs">
+        {ordered.map((item) => (
+          <Link
+            key={item.band}
+            href={`/procurement/contracts?risk_band=${item.band}`}
+            className="flex items-center justify-between py-2 hover:bg-slate-50 px-1.5 rounded"
+          >
+            <span className="flex items-center gap-2 font-medium text-slate-800">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: BAND_COLORS[item.band] }} />
+              {item.band}
+            </span>
+            <span className="flex items-center gap-4 font-mono tabular-nums">
+              <strong className="text-slate-900">{nf(item.count)}</strong>
+              <span className="w-14 text-right text-slate-500">
+                {item.percentage < 0.01 && item.count > 0 ? `${item.percentage.toFixed(3)}%` : `${item.percentage.toFixed(2)}%`}
+              </span>
+            </span>
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }
 
-export default function OverviewPage() {
-  const { currentUser, activeRole } = useAuth();
-  const { t } = useTranslation();
+export default function DashboardPage() {
   const { data: stats, isLoading: statsLoading, isError: statsError } = useStatsOverview();
-  const { cases } = useCases();
-  const { data: elevated, isLoading: tendersLoading } = useTenders({
-    risk_band: 'High',
+  const { data: flagged, isLoading: tendersLoading } = useTenders({
     page_size: 6,
     sort_by: 'risk_score',
     sort_order: 'desc',
   });
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const { data: diagnostics, isLoading: diagLoading } = useModelDiagnostics();
 
   const kpis = stats?.kpis;
-  const totalVolume = kpis?.total_volume_inr ?? kpis?.total_estimated_value ?? 0;
-  const elevatedCount = (kpis?.high_risk_count ?? 0) + (kpis?.critical_risk_count ?? 0);
+  const totalVolume = kpis?.total_estimated_value ?? kpis?.total_volume_inr;
+  const elevatedCount = kpis ? kpis.high_risk_count + kpis.critical_risk_count : undefined;
   const trends = (stats?.trends ?? []).map((tr, i) => ({
     label: (tr.period || tr.month || `P${i + 1}`).replace(/^20(\d\d)-20(\d\d)$/, '$1–$2'),
     count: tr.tender_count || 0,
     risk: tr.mean_risk_score ?? tr.avg_risk_score ?? 0,
   }));
-  const firstName = currentUser.name.replace(/^(Dr\.|Mr\.|Ms\.|Mrs\.)\s+/, '').split(' ')[0];
 
   return (
-    <div className="space-y-6">
-      {/* Hero */}
-      <section className="panel-glow relative overflow-hidden p-6">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-accent/10 blur-3xl" />
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="eyebrow">Executive Audit Dashboard</h1>
-              <span className={`chip ${statsError ? 'text-risk-critical' : 'text-risk-low'}`}>
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${statsError ? 'bg-risk-critical' : 'bg-risk-low'}`} />
-                  <span className={`relative inline-flex h-1.5 w-1.5 rounded-full ${statsError ? 'bg-risk-critical' : 'bg-risk-low'}`} />
-                </span>
-                {statsError ? 'API unreachable' : t.systemReady}
-              </span>
+    <div className="space-y-5">
+      {/* Light Blue Hero Banner */}
+      <section className="rounded-lg border border-[#D3E2F4] bg-[#EDF4FC] p-5 md:p-6">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="max-w-2xl space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#0B2D5C]">
+              Procurement Monitoring System · Academic Prototype
             </div>
-            <h2 className="font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
-              Good to see you, <span className="text-gradient">{firstName}</span>
-            </h2>
-            <p className="max-w-2xl text-sm text-ink-2">
-              Signed in as <span className="font-medium text-ink">{activeRole}</span>.{' '}
-              {kpis ? (
-                <>
-                  Monitoring <strong className="font-semibold text-ink">{nf(kpis.total_tenders)}</strong> Assam procurement notices worth{' '}
-                  <strong className="font-semibold text-ink">{formatInrCrore(totalVolume, 0)}</strong>.{' '}
-                  <strong className="font-semibold text-risk-high">{nf(elevatedCount)}</strong> need priority review.
-                </>
-              ) : (
-                'Loading the procurement picture…'
-              )}
+            <h1 className="text-xl font-bold text-[#0B2D5C] sm:text-2xl">
+              Transparent procurement. Informed decisions.
+            </h1>
+            <p className="text-xs leading-relaxed text-slate-700 sm:text-sm">
+              Identify procurement irregularities and prioritize public expenditure for audit review using explainable machine learning and forensic rules.
             </p>
+            <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+              <span className={`h-2 w-2 rounded-full ${statsError ? 'bg-red-600' : 'bg-emerald-600'}`} />
+              <span>{statsError ? 'Audit API unreachable' : 'Analysis system operational'}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <Link href="/procurement/contracts?risk_band=High" className="btn btn-primary">
+                Review flagged tenders
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link href="/evidence/documents" className="btn bg-white border border-slate-300 text-slate-800 hover:bg-slate-50">
+                <Upload className="h-3.5 w-3.5" />
+                Analyse document
+              </Link>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href="/investigations/queue?risk_band=High" className="btn btn-primary">
-              <Radar className="h-4 w-4" aria-hidden="true" />
-              Review elevated queue
-            </Link>
-            <Link href="/investigations/create-case" className="btn btn-ghost">
-              <PlusCircle className="h-4 w-4" aria-hidden="true" />
-              {t.createCase}
-            </Link>
-            <Link href="/procurement/contracts" className="btn btn-ghost">
-              <Search className="h-4 w-4" aria-hidden="true" />
-              {t.navTenders}
-            </Link>
+
+          <div className="hidden md:flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-white border border-[#D3E2F4] text-[#0B2D5C]">
+            <FileSearch className="h-11 w-11" aria-hidden="true" />
           </div>
         </div>
       </section>
 
-      {/* KPI tiles */}
+      {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
-          label={t.totalTenders}
+          label="Procurement notices"
           value={kpis ? nf(kpis.total_tenders) : '—'}
-          hint="Assam state public procurement"
+          hint="Assam OCDS procuring authorities"
           icon={FileSpreadsheet}
-          href="/investigations/queue"
+          href="/procurement/contracts"
           loading={statsLoading}
         />
         <StatTile
-          label={t.totalVolume}
+          label="Estimated tender value"
           value={kpis ? formatInrCrore(totalVolume, 0) : '—'}
-          hint="Estimated value, all fiscal years"
+          hint="Historical tender estimates (not payments)"
           icon={IndianRupee}
-          href="/investigations/queue?sort_by=estimated_value&sort_order=desc"
+          href="/procurement/contracts?sort_by=estimated_value"
           loading={statsLoading}
         />
         <StatTile
-          label={t.elevatedRiskNotices}
-          value={kpis ? nf(elevatedCount) : '—'}
-          hint={kpis ? `${nf(kpis.critical_risk_count)} critical · ${nf(kpis.high_risk_count)} high` : 'High and critical bands'}
+          label="Priority review"
+          value={elevatedCount !== undefined ? nf(elevatedCount) : '—'}
+          hint={kpis ? `${nf(kpis.critical_risk_count)} Critical · ${nf(kpis.high_risk_count)} High` : 'High & Critical bands'}
           icon={ShieldAlert}
-          href="/investigations/queue?risk_band=High"
-          tone="alert"
+          href="/procurement/contracts?risk_band=High"
+          accentValue
           loading={statsLoading}
         />
         <StatTile
-          label={t.averageRiskScore}
-          value={kpis ? `${kpis.avg_risk_score.toFixed(1)}` : '—'}
-          hint={kpis ? `out of 100 · ${nf(kpis.flagged_tenders_count)} notices carry a red flag` : 'Calibrated 0–100 score'}
+          label="Average risk score"
+          value={kpis ? `${kpis.avg_risk_score.toFixed(1)} / 100` : '—'}
+          hint="Across all scored tender notices"
           icon={Gauge}
-          href="/investigations/queue?sort_by=risk_score&sort_order=desc"
+          href="/procurement/contracts"
           loading={statsLoading}
         />
       </div>
 
-      {/* Risk ladder + trends */}
+      {/* Procurement Risk Overview + Yearly Trends */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <section className="panel p-5 xl:col-span-4" aria-label={t.riskDistribution}>
-          <div className="mb-3">
-            <h3 className="text-sm font-semibold text-ink">{t.riskDistribution}</h3>
-            <p className="mt-0.5 text-2xs text-ink-3">Select a band to open it in the queue</p>
+        <section className="rounded-lg border border-[#DCE3EC] bg-white p-5 shadow-2xs xl:col-span-5 flex flex-col justify-between">
+          <div>
+            <h2 className="text-sm font-bold text-[#0B2D5C]">Procurement Risk Overview</h2>
+            <p className="text-[11px] text-slate-500 mb-4">Distribution across risk bands (click a row to filter records)</p>
+            {statsLoading ? (
+              <div className="skeleton h-32 w-full" />
+            ) : (
+              <RiskDonut rows={stats?.risk_distribution ?? []} />
+            )}
           </div>
-          {statsLoading ? (
-            <div className="space-y-2">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="skeleton h-9 w-full" />
-              ))}
-            </div>
-          ) : (
-            <RiskLadder rows={stats?.risk_distribution ?? []} />
-          )}
+          <p className="mt-4 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+            Risk scores are screening indicators, not findings of fraud.
+          </p>
         </section>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:col-span-8">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:col-span-7">
           <ChartFrame
-            title="Notices per fiscal year"
-            subtitle="Tender notices published, by fiscal year (FY)"
+            title="Yearly Notice Volume"
+            subtitle="Tender notices by fiscal year"
             data={trends.map((d) => ({ label: d.label, value: d.count }))}
             format={(v) => `${nf(v)} notices`}
             valueLabel="Notices"
           >
             {statsLoading ? (
-              <div className="skeleton h-[220px] w-full" />
+              <div className="skeleton h-[200px] w-full" />
             ) : (
               <ColumnChart
                 data={trends.map((d) => ({ label: d.label, value: d.count }))}
                 format={(v) => `${nf(v)} notices`}
                 axisFormat={compact}
-                ariaLabel="Column chart of tender notices per fiscal year"
+                ariaLabel="Column chart of tender notices by fiscal year"
               />
             )}
           </ChartFrame>
+
           <ChartFrame
-            title="Mean risk score per fiscal year"
-            subtitle="Average calibrated score, 0–100"
+            title="Yearly Mean Risk Score"
+            subtitle="Average 0–100 score by fiscal year"
             data={trends.map((d) => ({ label: d.label, value: d.risk }))}
             format={(v) => `${v.toFixed(1)} / 100`}
             valueLabel="Mean risk"
           >
             {statsLoading ? (
-              <div className="skeleton h-[220px] w-full" />
+              <div className="skeleton h-[200px] w-full" />
             ) : (
               <LineChart
                 data={trends.map((d) => ({ label: d.label, value: d.risk }))}
                 format={(v) => `${v.toFixed(1)} / 100`}
                 axisFormat={(v) => String(v)}
-                ariaLabel="Line chart of mean risk score per fiscal year"
+                ariaLabel="Line chart of mean risk score by fiscal year"
               />
             )}
           </ChartFrame>
         </div>
       </div>
 
-      {/* Queue + cases */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="panel flex flex-col overflow-hidden">
-          <PanelHeader icon={Activity} title="Prioritized anomaly queue" subtitle="Highest-scoring High-band notices" href="/investigations/queue" linkLabel="Full queue" />
-          <div className="flex-1 divide-y divide-line">
-            {tendersLoading ? (
-              [0, 1, 2, 3].map((i) => (
-                <div key={i} className="space-y-2 px-5 py-3.5">
-                  <div className="skeleton h-3 w-40" />
-                  <div className="skeleton h-4 w-full" />
-                </div>
-              ))
-            ) : (elevated?.items ?? []).length === 0 ? (
-              <p className="px-5 py-10 text-center text-xs text-ink-3">No elevated-risk notices found.</p>
-            ) : (
-              (elevated?.items ?? []).map((item, i) => (
-                <div key={item.tender_id} data-testid={`overview-tender-${item.ocid}`} className="group flex items-center gap-4 px-5 py-3 transition-colors hover:bg-surface-2/60">
-                  <span className="w-5 font-mono text-2xs text-ink-3">{String(i + 1).padStart(2, '0')}</span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 font-mono text-3xs text-ink-3">
-                      <span className="truncate">{item.ocid}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="truncate">{item.buyer_name || 'Procuring authority'}</span>
-                    </div>
-                    <Link href={`/procurement/contracts/${item.tender_id}`} className="mt-0.5 block truncate text-[13px] font-medium text-ink group-hover:text-accent">
-                      {item.title}
-                    </Link>
-                  </div>
-                  <span className="hidden font-mono text-xs tabular-nums text-ink-2 sm:block">{formatInrCrore(item.estimated_value, 2)}</span>
-                  <RiskBadge score={Math.round(item.risk_score || 0)} level={item.risk_band || 'HIGH'} size="sm" />
-                </div>
-              ))
-            )}
+      {/* Tenders Requiring Attention */}
+      <section className="rounded-lg border border-[#DCE3EC] bg-white shadow-2xs overflow-hidden">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+          <div>
+            <h2 className="text-sm font-bold text-[#0B2D5C]">Tenders Requiring Attention</h2>
+            <p className="text-[11px] text-slate-500">Prioritized by AI risk score (Critical &amp; High bands)</p>
           </div>
-        </section>
+          <Link href="/procurement/contracts" className="text-xs font-semibold text-[#0B2D5C] hover:underline">
+            View all &rarr;
+          </Link>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left gov-table">
+            <thead>
+              <tr>
+                <th>Tender / Department</th>
+                <th className="text-right">Estimated Value</th>
+                <th>Risk</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {tendersLoading ? (
+                <tr>
+                  <td colSpan={3} className="p-8 text-center text-xs text-slate-500">Loading flagged tenders...</td>
+                </tr>
+              ) : (flagged?.items ?? []).length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="p-8 text-center text-xs text-slate-500">No scored tenders found.</td>
+                </tr>
+              ) : (
+                (flagged?.items ?? []).map((item) => (
+                  <tr key={item.tender_id} className="hover:bg-slate-50">
+                    <td>
+                      <Link href={`/procurement/contracts/${item.tender_id}`} className="text-xs font-semibold text-[#0B2D5C] hover:underline line-clamp-1">
+                        {item.title}
+                      </Link>
+                      <div className="text-[11px] text-slate-500">{item.buyer_name || 'Not Recorded'} · <span className="font-mono">{item.ocid}</span></div>
+                    </td>
+                    <td className="text-right font-mono text-xs text-slate-800 whitespace-nowrap">
+                      {formatInrCrore(item.estimated_value, 2)}
+                    </td>
+                    <td className="whitespace-nowrap">
+                      {item.risk_score !== null && item.risk_score !== undefined ? (
+                        <RiskBadge score={item.risk_score} level={item.risk_band || 'LOW'} size="sm" />
+                      ) : (
+                        <span className="text-[11px] text-slate-400">Not Scored</span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
-        <section className="panel flex flex-col overflow-hidden">
-          <PanelHeader icon={Briefcase} title="Active investigation dossiers" subtitle="Cases stored in the audit database" href="/investigations/cases" linkLabel={`All (${cases.length})`} />
-          <div className="flex-1 divide-y divide-line">
-            {cases.length === 0 ? (
-              <div className="space-y-3 px-5 py-10 text-center">
-                <Briefcase className="mx-auto h-7 w-7 text-ink-3" aria-hidden="true" />
-                <p className="text-xs text-ink-3">No investigations opened yet.</p>
-                <Link href="/investigations/create-case" className="btn btn-ghost">
-                  <PlusCircle className="h-4 w-4" aria-hidden="true" />
-                  Open the first dossier
-                </Link>
-              </div>
+      {/* Quick Access */}
+      <section className="space-y-3">
+        <h2 className="text-sm font-bold text-[#0B2D5C]">Quick Access</h2>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {[
+            { href: '/risk-analysis', title: 'Risk Analysis', desc: 'Understand flagged tenders & eight risk checks', icon: SearchCode },
+            { href: '/entities/vendors', title: 'Vendor Analysis', desc: 'Explore supplier awards & relationship graph', icon: Network },
+            { href: '/evidence/documents', title: 'Document Analysis', desc: 'Upload and verify PDF/image/CSV invoices', icon: FileSearch },
+          ].map(({ href, title, desc, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className="group rounded-lg border border-[#DCE3EC] bg-white p-4 shadow-2xs transition-colors hover:border-[#0B2D5C]"
+            >
+              <span className="grid h-8 w-8 place-items-center rounded border border-slate-200 bg-slate-50 text-[#0B2D5C] mb-3">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="text-sm font-semibold text-[#0B2D5C] group-hover:underline">{title}</div>
+              <p className="mt-1 text-xs text-slate-600">{desc}</p>
+              <ArrowRight className="mt-2 h-3.5 w-3.5 text-[#0B2D5C]" aria-hidden="true" />
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Collapsed Advanced Analysis */}
+      <section className="rounded-lg border border-[#DCE3EC] bg-white shadow-2xs">
+        <button
+          type="button"
+          onClick={() => setShowAdvanced((v) => !v)}
+          aria-expanded={showAdvanced}
+          className="flex w-full items-center justify-between px-5 py-3 text-left hover:bg-slate-50"
+        >
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+            {showAdvanced ? <ChevronDown className="h-4 w-4 text-[#0B2D5C]" /> : <ChevronRight className="h-4 w-4 text-slate-500" />}
+            <span>Advanced Analysis: Model Diagnostics &amp; Coverage</span>
+          </div>
+          <span className="text-[11px] text-slate-500">{showAdvanced ? 'Collapse' : 'Expand'}</span>
+        </button>
+
+        {showAdvanced && (
+          <div className="border-t border-slate-200 p-4 space-y-3 text-xs">
+            {diagLoading || !diagnostics ? (
+              <p className="text-slate-500">Loading model diagnostics...</p>
             ) : (
-              cases.slice(0, 6).map((cs) => (
-                <div key={cs.id} className="group flex items-center gap-4 px-5 py-3 transition-colors hover:bg-surface-2/60">
-                  <span className="rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-3xs font-semibold text-ink-2 ring-1 ring-line">{cs.caseNumber}</span>
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/investigations/${cs.id}`} className="block truncate text-[13px] font-medium text-ink group-hover:text-accent">
-                      {cs.title}
-                    </Link>
-                    <div className="truncate text-3xs text-ink-3">
-                      {cs.assignedAuditorName} · {cs.evidenceItems.length} evidence item{cs.evidenceItems.length === 1 ? '' : 's'}
-                    </div>
-                  </div>
-                  <StatusBadge status={cs.status} size="sm" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                  <div className="font-bold text-slate-700 mb-1">Model Configuration</div>
+                  <div>Type: {diagnostics.model.model_type} + Rule Engine</div>
+                  <div>Features: {diagnostics.model.model_feature_count} model / {diagnostics.model.engineered_feature_count} engineered</div>
+                  <div>Training rows: {diagnostics.model.training_rows?.toLocaleString('en-IN') ?? '—'}</div>
                 </div>
-              ))
+                <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                  <div className="font-bold text-slate-700 mb-1">Supervised Evaluation</div>
+                  <div className="text-amber-800 font-semibold">
+                    {diagnostics.evaluation.supervised_metrics_status === 'computable' ? 'Ready' : 'Not Computable Yet'}
+                  </div>
+                  <div className="text-slate-600 mt-0.5">{diagnostics.evaluation.reason}</div>
+                </div>
+                <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                  <div className="font-bold text-slate-700 mb-1">Database Coverage</div>
+                  <div>Vendors (India): {nf(diagnostics.data_coverage.vendors)}</div>
+                  <div>Awards (India): {nf(diagnostics.data_coverage.awards)} ({nf(diagnostics.data_coverage.linked_awards)} linked)</div>
+                  <div>Co-bid rosters: {nf(diagnostics.data_coverage.bids)}</div>
+                </div>
+              </div>
             )}
           </div>
-        </section>
-      </div>
+        )}
+      </section>
     </div>
   );
 }

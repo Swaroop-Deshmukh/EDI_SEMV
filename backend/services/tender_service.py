@@ -151,6 +151,8 @@ def get_tender_by_id(db: Session, tender_id: UUID) -> TenderDetail:
             joinedload(Tender.drivers),
             joinedload(Tender.items),
             joinedload(Tender.milestones),
+            joinedload(Tender.awards),
+            joinedload(Tender.bids),
         )
         .filter(Tender.tender_id == tender_id)
         .first()
@@ -244,6 +246,16 @@ def get_tender_by_id(db: Session, tender_id: UUID) -> TenderDetail:
         if total_peers > 0:
             peer_percentile = round((lower_peers / total_peers) * 100.0, 1)
 
+    from backend.services.risk_checks_service import compute_tender_risk_checks
+
+    risk_checks = compute_tender_risk_checks(
+        db=db,
+        tender=tender,
+        score=tender.score,
+        drivers=list(tender.drivers or []),
+        items=list(tender.items or []),
+    )
+
     return TenderDetail(
         tender_id=tender.tender_id,
         ocid=tender.ocid,
@@ -277,6 +289,7 @@ def get_tender_by_id(db: Session, tender_id: UUID) -> TenderDetail:
         drivers=drivers_schema,
         items=items_schema,
         milestones=milestones_schema,
+        risk_checks=risk_checks,
         peer_percentile=peer_percentile,
         active_case_id=active_case_id,
     )

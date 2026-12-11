@@ -2,13 +2,13 @@ import React from 'react';
 import { RISK_META, RiskLevel, toRiskLevel } from '@/lib/risk';
 
 interface RiskBadgeProps {
-  score?: number;
+  score?: number | null;
   level: RiskLevel | string;
   showScore?: boolean;
   size?: 'sm' | 'md' | 'lg';
 }
 
-/** Risk band chip: status color + band icon + label (+ score). Never color alone. */
+/** Risk band chip: status color + band icon + label (+ 1-decimal score). Never color alone. */
 export const RiskBadge: React.FC<RiskBadgeProps> = ({ score, level, showScore = true, size = 'md' }) => {
   const key = toRiskLevel(level);
   const meta = RISK_META[key];
@@ -23,11 +23,13 @@ export const RiskBadge: React.FC<RiskBadgeProps> = ({ score, level, showScore = 
 
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-md font-semibold tracking-wide ring-1 ring-inset ${meta.bg} ${meta.text} ${meta.ring} ${sizeStyles}`}
+      className={`inline-flex items-center whitespace-nowrap rounded font-semibold tracking-wide ring-1 ring-inset ${meta.bg} ${meta.text} ${meta.ring} ${sizeStyles}`}
     >
       <Icon className={`${iconSize} shrink-0`} aria-hidden="true" />
       <span>{key}</span>
-      {showScore && score !== undefined && <span className="font-mono font-bold opacity-90">({score}/100)</span>}
+      {showScore && score !== undefined && score !== null && !Number.isNaN(score) && (
+        <span className="font-mono font-bold opacity-90">({Number(score).toFixed(1)}/100)</span>
+      )}
     </span>
   );
 };

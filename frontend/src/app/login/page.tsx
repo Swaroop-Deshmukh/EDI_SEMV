@@ -15,7 +15,6 @@ import {
   Loader2,
   Radar,
   Network,
-  FileSearch,
   ScrollText,
   AlertCircle,
   type LucideIcon,
@@ -107,67 +106,37 @@ export default function LoginPage() {
   return (
     <div className="relative grid min-h-screen grid-cols-1 overflow-hidden lg:grid-cols-[1.1fr_1fr]">
       {/* Brand / intelligence panel */}
-      <aside className="relative hidden overflow-hidden border-r border-line bg-surface lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="grid-backdrop absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_70%)]" />
-          <div className="absolute left-1/2 top-1/2 h-[560px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/10 blur-[110px]" />
-          <div className="absolute bottom-0 right-0 h-72 w-72 rounded-full bg-accent-2/10 blur-[90px]" />
-        </div>
-
-        <div className="relative flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-accent to-accent-2 shadow-glow">
-            <ShieldCheck className="h-5 w-5 text-canvas" aria-hidden="true" />
+      <aside className="relative hidden border-r border-slate-200 bg-[#0F3264] text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div className="flex items-center gap-3">
+          <span className="grid h-10 w-10 place-items-center rounded-md bg-white/10">
+            <ShieldCheck className="h-5 w-5 text-[#F59E0B]" aria-hidden="true" />
           </span>
           <div>
-            <div className="font-display text-sm font-semibold tracking-tight text-ink">AI Public Procurement Auditor</div>
-            <div className="font-mono text-3xs uppercase tracking-[0.18em] text-ink-3">Assam · Integrity Intelligence</div>
+            <div className="text-sm font-bold tracking-tight text-white">AI Public Procurement Auditor</div>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-200">
+              Academic Prototype · GeM / CPPP Style
+            </div>
           </div>
         </div>
 
-        {/* Radar visual */}
-        <div className="relative mx-auto my-10 aspect-square w-full max-w-[340px]" aria-hidden="true">
-          {[1, 0.75, 0.5, 0.25].map((s) => (
-            <div key={s} className="absolute rounded-full border border-accent/20" style={{ inset: `${(1 - s) * 50}%` }} />
-          ))}
-          <div className="absolute inset-0 rounded-full bg-[conic-gradient(from_0deg,transparent_0deg,rgb(var(--accent)/0.28)_40deg,transparent_70deg)] animate-[spin_6s_linear_infinite]" />
-          <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-accent/15" />
-          <div className="absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-accent/15" />
-          {[
-            { x: 68, y: 30, c: 'bg-risk-critical' },
-            { x: 30, y: 62, c: 'bg-risk-high' },
-            { x: 58, y: 72, c: 'bg-risk-medium' },
-            { x: 38, y: 34, c: 'bg-risk-low' },
-            { x: 78, y: 58, c: 'bg-risk-low' },
-          ].map((b, i) => (
-            <span key={i} className="absolute" style={{ left: `${b.x}%`, top: `${b.y}%` }}>
-              <span className={`absolute -left-1 -top-1 h-2 w-2 rounded-full ${b.c}`} />
-              <span className={`absolute -left-1 -top-1 h-2 w-2 animate-ping rounded-full opacity-60 ${b.c}`} style={{ animationDelay: `${i * 0.4}s` }} />
-            </span>
-          ))}
-          <div className="absolute inset-[42%] grid place-items-center rounded-full bg-surface ring-1 ring-accent/40 shadow-glow">
-            <FileSearch className="h-6 w-6 text-accent" />
-          </div>
-        </div>
-
-        <div className="relative space-y-6">
+        <div className="space-y-6">
           <div>
-            <h2 className="font-display text-3xl font-semibold leading-tight tracking-tight text-ink">
-              See the <span className="text-gradient">patterns</span> behind
-              <br /> public spending.
+            <h2 className="text-3xl font-bold leading-tight tracking-tight text-white">
+              Public Procurement Risk Screening &amp; Audit Portal
             </h2>
-            <p className="mt-2 max-w-md text-sm text-ink-2">
-              A triage console for auditors. It ranks procurement notices, explains each red flag, and keeps an evidence-grade trail.
+            <p className="mt-2 max-w-md text-sm text-slate-200">
+              Statistical triage across Assam tender notices, vendor award links, and invoice document verification.
             </p>
           </div>
           <ul className="grid gap-3">
             {CAPABILITIES.map(({ icon: Icon, title, body }) => (
-              <li key={title} className="flex items-start gap-3">
-                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent ring-1 ring-accent/20">
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              <li key={title} className="flex items-start gap-3 rounded-md border border-white/15 bg-white/5 p-3">
+                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded bg-[#E67E22]/20 text-[#F59E0B]">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <span>
-                  <span className="block text-xs font-semibold text-ink">{title}</span>
-                  <span className="block text-2xs text-ink-3">{body}</span>
+                  <span className="block text-xs font-semibold text-white">{title}</span>
+                  <span className="block text-2xs text-slate-300">{body}</span>
                 </span>
               </li>
             ))}

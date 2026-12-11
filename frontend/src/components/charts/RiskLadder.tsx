@@ -34,9 +34,9 @@ export function RiskLadder({ rows }: { rows: LadderRow[] }) {
         return (
           <li key={level}>
             <Link
-              href={`/investigations/queue?risk_band=${meta.label}`}
+              href={`/procurement/contracts?risk_band=${meta.label}`}
               className="group grid grid-cols-[7.5rem_1fr_auto] items-center gap-3 rounded-lg px-2.5 py-2 transition-colors hover:bg-surface-2"
-              aria-label={`${meta.label} risk: ${count.toLocaleString('en-IN')} notices, ${pct}% of all. Open in queue.`}
+              aria-label={`${meta.label} risk: ${count.toLocaleString('en-IN')} notices, ${pct}% of all. Open in records.`}
             >
               <span className={`flex items-center gap-2 text-xs font-semibold ${meta.text}`}>
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />

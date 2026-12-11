@@ -203,3 +203,45 @@ export function useAuditLogs(
   });
 }
 
+export function useModelDiagnostics() {
+  return useQuery({
+    queryKey: ['stats', 'model-diagnostics'],
+    queryFn: () => apiClient.getModelDiagnostics(),
+    staleTime: 60000,
+  });
+}
+
+export function usePipelineRuns(params: { page?: number; page_size?: number } = {}) {
+  return useQuery({
+    queryKey: ['pipeline', 'runs', params],
+    queryFn: () => apiClient.getPipelineRuns(params),
+    staleTime: 15000,
+  });
+}
+
+export function useTriggerPipelineRun() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiClient.triggerPipelineRun(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pipeline', 'runs'] });
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
+    },
+  });
+}
+
+export function useDocumentSamples(limit = 15) {
+  return useQuery({
+    queryKey: ['documents', 'samples', limit],
+    queryFn: () => apiClient.getDocumentSamples(limit),
+    staleTime: 120000,
+  });
+}
+
+export function useAnalyzeDocument() {
+  return useMutation({
+    mutationFn: (payload: { filename: string; content_base64: string; tender_id?: string }) =>
+      apiClient.analyzeDocument(payload),
+  });
+}
+

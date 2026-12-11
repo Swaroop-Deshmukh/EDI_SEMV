@@ -169,26 +169,26 @@
   --c-navy-900: 15 23 42;
   --c-navy-950: 11 19 41;
   --c-white: 255 255 255;
-  /* Semantic tokens */
-  --canvas: 244 246 250;
+  /* Semantic tokens: Indian Government Portal (GeM/CPPP inspired light theme) */
+  --canvas: 243 245 248;
   --surface: 255 255 255;
   --surface-2: 248 250 252;
-  --line: 226 232 240;
+  --line: 214 222 232;
   --ink: 15 23 42;
-  --ink-2: 71 85 105;
+  --ink-2: 51 65 85;
   --ink-3: 100 116 139;
-  --accent: 8 145 178;
-  --accent-2: 79 70 229;
-  --glow: 8 145 178;
-  /* Status palette (dataviz reference): good / warning / serious / critical */
-  --risk-low: 10 172 35;
-  --risk-medium: 251 179 21;
-  --risk-high: 241 138 89;
-  --risk-critical: 220 60 61;
-  --grid-line: 15 23 42;
-  /* Chart mark color, validated for the light surface (dataviz validator) */
-  --series-1: 8 145 178;
-  --series-2: 124 58 237;
+  --accent: 15 50 100;
+  --accent-2: 217 119 6;
+  --glow: 15 50 100;
+  /* Status palette: good / warning / serious / critical */
+  --risk-low: 21 128 61;
+  --risk-medium: 217 119 6;
+  --risk-high: 234 88 12;
+  --risk-critical: 185 28 28;
+  --grid-line: 15 50 100;
+  /* Chart mark colors */
+  --series-1: 15 50 100;
+  --series-2: 217 119 6;
   color-scheme: light;
 }
 

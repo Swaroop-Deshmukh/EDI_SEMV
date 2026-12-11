@@ -245,6 +245,29 @@ export const apiClient = {
   // Co-Bidding & Syndicates Network
   getNetworkGraph: (params: NetworkGraphParams = {}) =>
     request<NetworkGraphResponse>(`/api/v1/network${buildQuery(params)}`),
+
+  // Model Diagnostics & Pipeline
+  getModelDiagnostics: () =>
+    request<any>('/api/v1/stats/model-diagnostics'),
+
+  getPipelineRuns: (params: { page?: number; page_size?: number } = {}) =>
+    request<PaginatedResponse<any>>(`/api/v1/pipeline/runs${buildQuery(params)}`),
+
+  triggerPipelineRun: () =>
+    request<any>('/api/v1/pipeline/run', {
+      method: 'POST',
+      body: JSON.stringify({ trigger_type: 'manual' }),
+    }),
+
+  // Document Analysis & OCR
+  analyzeDocument: (payload: { filename: string; content_base64: string; tender_id?: string }) =>
+    request<any>('/api/v1/documents/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getDocumentSamples: (limit = 15) =>
+    request<any>(`/api/v1/documents/samples?limit=${limit}`),
 };
 
 export const api = apiClient;
